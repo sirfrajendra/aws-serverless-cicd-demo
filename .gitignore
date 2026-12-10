@@ -1,0 +1,11 @@
+node_modules/
+cdk.out/
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+.aws-sam/
+*.log
+.DS_Store
