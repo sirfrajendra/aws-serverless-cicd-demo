@@ -30,7 +30,12 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: infrastructure/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            infrastructure/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
 
       - name: Install infrastructure dependencies
         working-directory: infrastructure
