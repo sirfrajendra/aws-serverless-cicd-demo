@@ -1,0 +1,52 @@
+
+name: Staging Release Validation
+
+on:
+  push:
+    branches:
+      - Release
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remitos-staging-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Build, Test and Synthesize Staging
+    runs-on:
+      - codebuild-remitos-staging-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: infrastructure/package-lock.json
+
+      - name: Install infrastructure dependencies
+        working-directory: infrastructure
+        run: npm ci
+
+      - name: Build infrastructure
+        working-directory: infrastructure
+        run: npm run build
+
+      - name: Run infrastructure tests
+        working-directory: infrastructure
+        run: npm test -- --runInBand
+
+      - name: Synthesize staging stack
+        working-directory: infrastructure
+        run: npx cdk synth StagingStack
+
+      - name: Confirm validation completed
+        run: echo "Staging build, tests and CDK synthesis completed successfully."

@@ -1,0 +1,771 @@
+{
+    "Resources": {
+        "TasksTable88911DC5": {
+            "Type": "AWS::DynamoDB::Table",
+            "Properties": {
+                "AttributeDefinitions": [
+                    {
+                        "AttributeName": "id",
+                        "AttributeType": "S"
+                    }
+                ],
+                "BillingMode": "PAY_PER_REQUEST",
+                "KeySchema": [
+                    {
+                        "AttributeName": "id",
+                        "KeyType": "HASH"
+                    }
+                ]
+            },
+            "UpdateReplacePolicy": "Delete",
+            "DeletionPolicy": "Delete",
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksTable/Resource"
+            }
+        },
+        "TasksHandlerLogGroup91C6A07F": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": {
+                "RetentionInDays": 14
+            },
+            "UpdateReplacePolicy": "Delete",
+            "DeletionPolicy": "Delete",
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksHandlerLogGroup/Resource"
+            }
+        },
+        "TasksHandlerServiceRoleD6BB8165": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+                "AssumeRolePolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "sts:AssumeRole",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "lambda.amazonaws.com"
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "ManagedPolicyArns": [
+                    {
+                        "Fn::Join": [
+                            "",
+                            [
+                                "arn:",
+                                {
+                                    "Ref": "AWS::Partition"
+                                },
+                                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+                            ]
+                        ]
+                    }
+                ]
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksHandler/ServiceRole/Resource"
+            }
+        },
+        "TasksHandlerServiceRoleDefaultPolicy5D82404B": {
+            "Type": "AWS::IAM::Policy",
+            "Properties": {
+                "PolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": [
+                                "dynamodb:BatchGetItem",
+                                "dynamodb:BatchWriteItem",
+                                "dynamodb:ConditionCheckItem",
+                                "dynamodb:DeleteItem",
+                                "dynamodb:DescribeTable",
+                                "dynamodb:GetItem",
+                                "dynamodb:GetRecords",
+                                "dynamodb:GetShardIterator",
+                                "dynamodb:PutItem",
+                                "dynamodb:Query",
+                                "dynamodb:Scan",
+                                "dynamodb:UpdateItem"
+                            ],
+                            "Effect": "Allow",
+                            "Resource": {
+                                "Fn::GetAtt": [
+                                    "TasksTable88911DC5",
+                                    "Arn"
+                                ]
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "PolicyName": "TasksHandlerServiceRoleDefaultPolicy5D82404B",
+                "Roles": [
+                    {
+                        "Ref": "TasksHandlerServiceRoleD6BB8165"
+                    }
+                ]
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksHandler/ServiceRole/DefaultPolicy/Resource"
+            }
+        },
+        "TasksHandler3C67BD4C": {
+            "Type": "AWS::Lambda::Function",
+            "Properties": {
+                "Code": {
+                    "S3Bucket": "cdk-hnb659fds-assets-970478134604-us-east-2",
+                    "S3Key": "9b6cac1661c94afab54b653818ce148349402ec5e25a06154554e1f771ad6c16.zip"
+                },
+                "Environment": {
+                    "Variables": {
+                        "TABLE_NAME": {
+                            "Ref": "TasksTable88911DC5"
+                        }
+                    }
+                },
+                "Handler": "index.handler",
+                "LoggingConfig": {
+                    "LogGroup": {
+                        "Ref": "TasksHandlerLogGroup91C6A07F"
+                    }
+                },
+                "Role": {
+                    "Fn::GetAtt": [
+                        "TasksHandlerServiceRoleD6BB8165",
+                        "Arn"
+                    ]
+                },
+                "Runtime": "nodejs22.x"
+            },
+            "DependsOn": [
+                "TasksHandlerServiceRoleDefaultPolicy5D82404B",
+                "TasksHandlerServiceRoleD6BB8165"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksHandler/Resource",
+                "aws:asset:path": "asset.9b6cac1661c94afab54b653818ce148349402ec5e25a06154554e1f771ad6c16",
+                "aws:asset:is-bundled": true,
+                "aws:asset:property": "Code"
+            }
+        },
+        "TasksApi2C54C787": {
+            "Type": "AWS::AppSync::GraphQLApi",
+            "Properties": {
+                "AuthenticationType": "API_KEY",
+                "Name": "StagingStack-tasks-api",
+                "XrayEnabled": true
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Resource"
+            }
+        },
+        "TasksApiSchemaCBF534F3": {
+            "Type": "AWS::AppSync::GraphQLSchema",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "Definition": "enum TaskStatus {\r\n  OPEN\r\n  IN_PROGRESS\r\n  DONE\r\n}\r\n\r\ntype Task {\r\n  id: ID!\r\n  title: String!\r\n  description: String\r\n  status: TaskStatus!\r\n  createdAt: AWSDateTime!\r\n  updatedAt: AWSDateTime!\r\n}\r\n\r\ninput CreateTaskInput {\r\n  title: String!\r\n  description: String\r\n}\r\n\r\ninput UpdateTaskInput {\r\n  id: ID!\r\n  title: String\r\n  description: String\r\n  status: TaskStatus\r\n}\r\n\r\ntype Query {\r\n  getTask(id: ID!): Task\r\n  listTasks: [Task!]!\r\n}\r\n\r\ntype Mutation {\r\n  createTask(input: CreateTaskInput!): Task!\r\n  updateTask(input: UpdateTaskInput!): Task\r\n  deleteTask(id: ID!): Task\r\n}\r\n\r\nschema {\r\n  query: Query\r\n  mutation: Mutation\r\n}"
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Schema"
+            }
+        },
+        "TasksApiDefaultApiKeyF81D4022": {
+            "Type": "AWS::AppSync::ApiKey",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                }
+            },
+            "DependsOn": [
+                "TasksApiSchemaCBF534F3"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/DefaultApiKey"
+            }
+        },
+        "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+                "AssumeRolePolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "sts:AssumeRole",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "appsync.amazonaws.com"
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                }
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/TasksLambdaDataSource/ServiceRole/Resource"
+            }
+        },
+        "TasksApiTasksLambdaDataSourceServiceRoleDefaultPolicy967121D0": {
+            "Type": "AWS::IAM::Policy",
+            "Properties": {
+                "PolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "lambda:InvokeFunction",
+                            "Effect": "Allow",
+                            "Resource": [
+                                {
+                                    "Fn::GetAtt": [
+                                        "TasksHandler3C67BD4C",
+                                        "Arn"
+                                    ]
+                                },
+                                {
+                                    "Fn::Join": [
+                                        "",
+                                        [
+                                            {
+                                                "Fn::GetAtt": [
+                                                    "TasksHandler3C67BD4C",
+                                                    "Arn"
+                                                ]
+                                            },
+                                            ":*"
+                                        ]
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "PolicyName": "TasksApiTasksLambdaDataSourceServiceRoleDefaultPolicy967121D0",
+                "Roles": [
+                    {
+                        "Ref": "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F"
+                    }
+                ]
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/TasksLambdaDataSource/ServiceRole/DefaultPolicy/Resource"
+            }
+        },
+        "TasksApiTasksLambdaDataSourceD035165D": {
+            "Type": "AWS::AppSync::DataSource",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "LambdaConfig": {
+                    "LambdaFunctionArn": {
+                        "Fn::GetAtt": [
+                            "TasksHandler3C67BD4C",
+                            "Arn"
+                        ]
+                    }
+                },
+                "Name": "TasksLambdaDataSource",
+                "ServiceRoleArn": {
+                    "Fn::GetAtt": [
+                        "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F",
+                        "Arn"
+                    ]
+                },
+                "Type": "AWS_LAMBDA"
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/TasksLambdaDataSource/Resource"
+            }
+        },
+        "TasksApiResolvercreateTaskAD24B6BD": {
+            "Type": "AWS::AppSync::Resolver",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "DataSourceName": "TasksLambdaDataSource",
+                "FieldName": "createTask",
+                "Kind": "UNIT",
+                "TypeName": "Mutation"
+            },
+            "DependsOn": [
+                "TasksApiSchemaCBF534F3",
+                "TasksApiTasksLambdaDataSourceD035165D"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Resolver-createTask/Resource"
+            }
+        },
+        "TasksApiResolvergetTask4148DDD4": {
+            "Type": "AWS::AppSync::Resolver",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "DataSourceName": "TasksLambdaDataSource",
+                "FieldName": "getTask",
+                "Kind": "UNIT",
+                "TypeName": "Query"
+            },
+            "DependsOn": [
+                "TasksApiSchemaCBF534F3",
+                "TasksApiTasksLambdaDataSourceD035165D"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Resolver-getTask/Resource"
+            }
+        },
+        "TasksApiResolverlistTasksF73B22DD": {
+            "Type": "AWS::AppSync::Resolver",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "DataSourceName": "TasksLambdaDataSource",
+                "FieldName": "listTasks",
+                "Kind": "UNIT",
+                "TypeName": "Query"
+            },
+            "DependsOn": [
+                "TasksApiSchemaCBF534F3",
+                "TasksApiTasksLambdaDataSourceD035165D"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Resolver-listTasks/Resource"
+            }
+        },
+        "TasksApiResolverupdateTask302F80D7": {
+            "Type": "AWS::AppSync::Resolver",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "DataSourceName": "TasksLambdaDataSource",
+                "FieldName": "updateTask",
+                "Kind": "UNIT",
+                "TypeName": "Mutation"
+            },
+            "DependsOn": [
+                "TasksApiSchemaCBF534F3",
+                "TasksApiTasksLambdaDataSourceD035165D"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Resolver-updateTask/Resource"
+            }
+        },
+        "TasksApiResolverdeleteTask702BCBC8": {
+            "Type": "AWS::AppSync::Resolver",
+            "Properties": {
+                "ApiId": {
+                    "Fn::GetAtt": [
+                        "TasksApi2C54C787",
+                        "ApiId"
+                    ]
+                },
+                "DataSourceName": "TasksLambdaDataSource",
+                "FieldName": "deleteTask",
+                "Kind": "UNIT",
+                "TypeName": "Mutation"
+            },
+            "DependsOn": [
+                "TasksApiSchemaCBF534F3",
+                "TasksApiTasksLambdaDataSourceD035165D"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/TasksApi/Resolver-deleteTask/Resource"
+            }
+        },
+        "ReleaseArtifactsBucket61954855": {
+            "Type": "AWS::S3::Bucket",
+            "Properties": {
+                "BucketEncryption": {
+                    "ServerSideEncryptionConfiguration": [
+                        {
+                            "ServerSideEncryptionByDefault": {
+                                "SSEAlgorithm": "AES256"
+                            }
+                        }
+                    ]
+                },
+                "PublicAccessBlockConfiguration": {
+                    "BlockPublicAcls": true,
+                    "BlockPublicPolicy": true,
+                    "IgnorePublicAcls": true,
+                    "RestrictPublicBuckets": true
+                },
+                "VersioningConfiguration": {
+                    "Status": "Enabled"
+                }
+            },
+            "UpdateReplacePolicy": "Retain",
+            "DeletionPolicy": "Retain",
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/ReleaseArtifactsBucket/Resource"
+            }
+        },
+        "ReleaseArtifactsBucketPolicy35590BAF": {
+            "Type": "AWS::S3::BucketPolicy",
+            "Properties": {
+                "Bucket": {
+                    "Ref": "ReleaseArtifactsBucket61954855"
+                },
+                "PolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "s3:*",
+                            "Condition": {
+                                "Bool": {
+                                    "aws:SecureTransport": "false"
+                                }
+                            },
+                            "Effect": "Deny",
+                            "Principal": {
+                                "AWS": "*"
+                            },
+                            "Resource": [
+                                {
+                                    "Fn::GetAtt": [
+                                        "ReleaseArtifactsBucket61954855",
+                                        "Arn"
+                                    ]
+                                },
+                                {
+                                    "Fn::Join": [
+                                        "",
+                                        [
+                                            {
+                                                "Fn::GetAtt": [
+                                                    "ReleaseArtifactsBucket61954855",
+                                                    "Arn"
+                                                ]
+                                            },
+                                            "/*"
+                                        ]
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                }
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/ReleaseArtifactsBucket/Policy/Resource"
+            }
+        },
+        "StagingLastPassedArtifactB8199635": {
+            "Type": "AWS::SSM::Parameter",
+            "Properties": {
+                "Description": "Metadata for the latest artifact that successfully passed staging",
+                "Name": "/remitos/staging/releases/last-passed",
+                "Tier": "Standard",
+                "Type": "String",
+                "Value": "{\"status\":\"NOT_APPROVED\",\"reason\":\"No staging-passed release has been recorded yet.\"}"
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/StagingLastPassedArtifact/Resource"
+            }
+        },
+        "StagingRunnerRole4FC4CAAC": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+                "AssumeRolePolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "sts:AssumeRole",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "codebuild.amazonaws.com"
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "Description": "Least-privilege service role for the RemitOS staging GitHub Actions runner",
+                "RoleName": "codebuild-remitos-staging-runner-role"
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/StagingRunnerRole/Resource"
+            }
+        },
+        "StagingRunnerRoleDefaultPolicy4217A90F": {
+            "Type": "AWS::IAM::Policy",
+            "Properties": {
+                "PolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": [
+                                "codeconnections:GetConnection",
+                                "codeconnections:GetConnectionToken"
+                            ],
+                            "Effect": "Allow",
+                            "Resource": "arn:aws:codeconnections:us-east-2:970478134604:connection/43b3300b-c43e-43c0-a366-ebfd5e52dc9a"
+                        },
+                        {
+                            "Action": [
+                                "logs:CreateLogStream",
+                                "logs:PutLogEvents"
+                            ],
+                            "Effect": "Allow",
+                            "Resource": {
+                                "Fn::Join": [
+                                    "",
+                                    [
+                                        {
+                                            "Fn::GetAtt": [
+                                                "StagingRunnerLogGroupC777F649",
+                                                "Arn"
+                                            ]
+                                        },
+                                        ":*"
+                                    ]
+                                ]
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "PolicyName": "StagingRunnerRoleDefaultPolicy4217A90F",
+                "Roles": [
+                    {
+                        "Ref": "StagingRunnerRole4FC4CAAC"
+                    }
+                ]
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/StagingRunnerRole/DefaultPolicy/Resource"
+            }
+        },
+        "StagingRunnerLogGroupC777F649": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": {
+                "LogGroupName": "/aws/codebuild/remitos-staging",
+                "RetentionInDays": 14
+            },
+            "UpdateReplacePolicy": "Retain",
+            "DeletionPolicy": "Retain",
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/StagingRunnerLogGroup/Resource"
+            }
+        },
+        "StagingGitHubActionsRunner": {
+            "Type": "AWS::CodeBuild::Project",
+            "Properties": {
+                "Artifacts": {
+                    "Type": "NO_ARTIFACTS"
+                },
+                "ConcurrentBuildLimit": 5,
+                "Description": "CodeBuild-hosted GitHub Actions runner for RemitOS staging CI",
+                "Environment": {
+                    "ComputeType": "BUILD_GENERAL1_SMALL",
+                    "Image": "aws/codebuild/amazonlinux-x86_64-standard:6.0",
+                    "ImagePullCredentialsType": "CODEBUILD",
+                    "PrivilegedMode": false,
+                    "Type": "LINUX_CONTAINER"
+                },
+                "LogsConfig": {
+                    "CloudWatchLogs": {
+                        "GroupName": {
+                            "Ref": "StagingRunnerLogGroupC777F649"
+                        },
+                        "Status": "ENABLED"
+                    },
+                    "S3Logs": {
+                        "Status": "DISABLED"
+                    }
+                },
+                "Name": "remitos-staging",
+                "ServiceRole": {
+                    "Fn::GetAtt": [
+                        "StagingRunnerRole4FC4CAAC",
+                        "Arn"
+                    ]
+                },
+                "Source": {
+                    "BuildSpec": "",
+                    "Location": "https://github.com/sirfrajendra/aws-serverless-cicd-demo",
+                    "Type": "GITHUB"
+                },
+                "Tags": [
+                    {
+                        "Key": "Application",
+                        "Value": "RemitOS"
+                    },
+                    {
+                        "Key": "Environment",
+                        "Value": "Staging"
+                    },
+                    {
+                        "Key": "ManagedBy",
+                        "Value": "CDK"
+                    }
+                ],
+                "TimeoutInMinutes": 60,
+                "Triggers": {
+                    "FilterGroups": [
+                        [
+                            {
+                                "Pattern": "WORKFLOW_JOB_QUEUED",
+                                "Type": "EVENT"
+                            }
+                        ]
+                    ],
+                    "Webhook": true
+                }
+            },
+            "DependsOn": [
+                "StagingRunnerLogGroupC777F649",
+                "StagingRunnerRoleDefaultPolicy4217A90F",
+                "StagingRunnerRole4FC4CAAC"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/StagingGitHubActionsRunner"
+            }
+        },
+        "CDKMetadata": {
+            "Type": "AWS::CDK::Metadata",
+            "Properties": {
+                "Analytics": "v2:deflate64:H4sIAAAAAAAA/81WbW/TMBD+Lfjj5IW9IIH6LdvKhPZCaQrSVE3Vxb623hw72E4hRPnvyHYSWiaNCRjiU+w7391z7zlKjl6/SQ5ewBe7z/j9vhR50mQO2D2FL3bR8FpBoXmeNDPIJc4bUoJxwgmtLrAmo4YoKJCMyB6hxNWlP2akpSQXUgq1utLckybpzWIyni6m4w8fx9mMUGKw0BuQEy0Fq8mIcLTO6Jq0t/R0qYKxlkq9sklzqVfnRlflvCEGHSpvnIwOXz2ihDZEdlLXP/D9QtqgA6E6BL3Rlkoocg4LpTne2eQ6fN5WinlFHlKlnBhMoHKm7s6l0XfI3FRr11HWoLhE0916hIPoRhitClT987xS3AfRh7kQSixrMnKmQkqsrgzDKygjoaWExUDved+9+/8FrPaWCiiSZqpD6YC1VYH8JNRNaYRiogSZMqarQXl84wVSFlMVfCIFKFghD8kSaMlo3uzQ6tR0b2+9+8D5TE96E32K503HdQ7Y+p2SQuHAI3vkCczH9f62g8+J2WiJW13wJ1ngaJkR5Raph/0z2meN/9ONhV72ftBI9ooGGzPtOQ9MPyRznjlw6HvA7ph9SP5r+p8ZaAhMjElL7fECrEVnk9R/qD1OmpOK3aM7AYtBPY33eUM2aKzQCnnf9aiYqfuayI4XV+l1ej4+85NCanY/qXIpWMoYWjvMlKU2DLPsstfx6CyOpjsEXR4bkodr1/M/nvU+xbGdnC5VP6wplKWtFUuacwPl+rNMSzHfWWAcl0KJobopgcqttRHfwNNOtVqKMPU4LqGSLt3mevrO81nchunk3eJifONbnHw1UI+V3228H9wxO2yNBZxhiYqj+rng/z03hDME6cNlWoqtW5TwhLQUF1jTyxDmM3CQheHvWVu3KVotN2hCG3bnllpb+L8MI9RqAgYKdGjir0U8X2+nZHfiUGKD3CeQ1fDfIcLyyhwoDoZ35TBobqlfjnklJPflMIn7rw3YPMhY36HyMwcroVZe/H3lysq11O/95M6+3By9Sg6Pk4MXd1aI/W69JtP4/Q4eABN/RwkAAA=="
+            },
+            "Metadata": {
+                "aws:cdk:path": "StagingStack/CDKMetadata/Default"
+            }
+        }
+    },
+    "Outputs": {
+        "GraphQLApiUrl": {
+            "Value": {
+                "Fn::GetAtt": [
+                    "TasksApi2C54C787",
+                    "GraphQLUrl"
+                ]
+            }
+        },
+        "GraphQLApiKey": {
+            "Value": {
+                "Fn::GetAtt": [
+                    "TasksApiDefaultApiKeyF81D4022",
+                    "ApiKey"
+                ]
+            }
+        },
+        "TasksTableName": {
+            "Value": {
+                "Ref": "TasksTable88911DC5"
+            }
+        },
+        "ReleaseArtifactsBucketName": {
+            "Description": "S3 bucket for versioned staging release artifacts",
+            "Value": {
+                "Ref": "ReleaseArtifactsBucket61954855"
+            }
+        },
+        "ReleaseArtifactsBucketArn": {
+            "Description": "ARN of the staging release artifacts bucket",
+            "Value": {
+                "Fn::GetAtt": [
+                    "ReleaseArtifactsBucket61954855",
+                    "Arn"
+                ]
+            }
+        },
+        "StagingApprovalParameterName": {
+            "Description": "SSM parameter containing the latest staging-passed artifact",
+            "Value": {
+                "Ref": "StagingLastPassedArtifactB8199635"
+            }
+        },
+        "StagingApprovalParameterArn": {
+            "Description": "ARN of the staging release approval parameter",
+            "Value": {
+                "Fn::Join": [
+                    "",
+                    [
+                        "arn:aws:ssm:us-east-2:970478134604:parameter",
+                        {
+                            "Ref": "StagingLastPassedArtifactB8199635"
+                        }
+                    ]
+                ]
+            }
+        },
+        "StagingRunnerProjectName": {
+            "Description": "CodeBuild GitHub Actions runner project name",
+            "Value": "remitos-staging"
+        },
+        "StagingRunnerProjectArn": {
+            "Description": "CodeBuild GitHub Actions runner project ARN",
+            "Value": {
+                "Fn::GetAtt": [
+                    "StagingGitHubActionsRunner",
+                    "Arn"
+                ]
+            }
+        },
+        "StagingRunnerRoleArn": {
+            "Description": "IAM role used by the staging runner",
+            "Value": {
+                "Fn::GetAtt": [
+                    "StagingRunnerRole4FC4CAAC",
+                    "Arn"
+                ]
+            }
+        }
+    },
+    "Parameters": {
+        "BootstrapVersion": {
+            "Type": "AWS::SSM::Parameter::Value<String>",
+            "Default": "/cdk-bootstrap/hnb659fds/version",
+            "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+        }
+    },
+    "Rules": {
+        "CheckBootstrapVersion": {
+            "Assertions": [
+                {
+                    "Assert": {
+                        "Fn::Not": [
+                            {
+                                "Fn::Contains": [
+                                    [
+                                        "1",
+                                        "2",
+                                        "3",
+                                        "4",
+                                        "5"
+                                    ],
+                                    {
+                                        "Ref": "BootstrapVersion"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+                }
+            ]
+        }
+    }
+}

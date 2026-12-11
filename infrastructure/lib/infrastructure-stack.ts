@@ -118,12 +118,15 @@ export class InfrastructureStack extends cdk.Stack {
 
     // Staging-only release resources.
     if (props?.createArtifactBucket) {
+      // Disposable, versioned release-artifact bucket.
+      // All object versions are deleted when the stack is deleted.
       const artifactBucket = new s3.Bucket(this, 'ReleaseArtifactsBucket', {
         versioned: true,
         encryption: s3.BucketEncryption.S3_MANAGED,
         blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
         enforceSSL: true,
-        removalPolicy: cdk.RemovalPolicy.RETAIN,
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
+        autoDeleteObjects: true,
       });
 
       new cdk.CfnOutput(this, 'ReleaseArtifactsBucketName', {
@@ -187,11 +190,11 @@ export class InfrastructureStack extends cdk.Stack {
         }),
       );
 
-      // Dedicated CloudWatch log group for the runner.
+      // Dedicated disposable CloudWatch log group for the runner.
       const runnerLogGroup = new logs.LogGroup(this, 'StagingRunnerLogGroup', {
         logGroupName: '/aws/codebuild/remitos-staging',
         retention: logs.RetentionDays.TWO_WEEKS,
-        removalPolicy: cdk.RemovalPolicy.RETAIN,
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
       });
 
       runnerRole.addToPolicy(
