@@ -2,12 +2,15 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import * as appsync from 'aws-cdk-lib/aws-appsync';
+import * as codebuild from 'aws-cdk-lib/aws-codebuild';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
-import * as path from 'node:path';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
+import * as path from 'node:path';
 
 interface InfrastructureStackProps extends cdk.StackProps {
   createArtifactBucket?: boolean;
@@ -21,7 +24,7 @@ export class InfrastructureStack extends cdk.Stack {
   ) {
     super(scope, id, props);
 
-    // DynamoDB table for application tasks
+    // DynamoDB table for application tasks.
     const taskTable = new dynamodb.Table(this, 'TasksTable', {
       partitionKey: {
         name: 'id',
@@ -31,13 +34,13 @@ export class InfrastructureStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
-    // CloudWatch log group for the Lambda function
+    // CloudWatch log group for the Lambda function.
     const taskLogGroup = new logs.LogGroup(this, 'TasksHandlerLogGroup', {
       retention: logs.RetentionDays.TWO_WEEKS,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
-    // Lambda function for task operations
+    // Lambda function for task operations.
     const taskHandler = new nodejs.NodejsFunction(this, 'TasksHandler', {
       runtime: lambda.Runtime.NODEJS_22_X,
       entry: path.join(
@@ -56,10 +59,10 @@ export class InfrastructureStack extends cdk.Stack {
       },
     });
 
-    // Allow Lambda to read and write task records
+    // Allow Lambda to read and write task records.
     taskTable.grantReadWriteData(taskHandler);
 
-    // AppSync GraphQL API
+    // AppSync GraphQL API.
     const api = new appsync.GraphqlApi(this, 'TasksApi', {
       name: `${id}-tasks-api`,
       definition: appsync.Definition.fromFile(
@@ -76,13 +79,12 @@ export class InfrastructureStack extends cdk.Stack {
       xrayEnabled: true,
     });
 
-    // Connect AppSync to the Lambda function
+    // Connect AppSync to Lambda.
     const lambdaDataSource = api.addLambdaDataSource(
       'TasksLambdaDataSource',
       taskHandler,
     );
 
-    // Create GraphQL resolvers
     const fields = [
       'createTask',
       'getTask',
@@ -101,7 +103,7 @@ export class InfrastructureStack extends cdk.Stack {
       });
     }
 
-    // Application outputs
+    // Application outputs.
     new cdk.CfnOutput(this, 'GraphQLApiUrl', {
       value: api.graphqlUrl,
     });
@@ -114,7 +116,7 @@ export class InfrastructureStack extends cdk.Stack {
       value: taskTable.tableName,
     });
 
-    // Staging release artifact bucket (optional)
+    // Staging-only release resources.
     if (props?.createArtifactBucket) {
       const artifactBucket = new s3.Bucket(this, 'ReleaseArtifactsBucket', {
         versioned: true,
@@ -132,6 +134,161 @@ export class InfrastructureStack extends cdk.Stack {
       new cdk.CfnOutput(this, 'ReleaseArtifactsBucketArn', {
         value: artifactBucket.bucketArn,
         description: 'ARN of the staging release artifacts bucket',
+      });
+
+      // Initial state: no release has passed staging yet.
+      const stagingApprovalParameter = new ssm.StringParameter(
+        this,
+        'StagingLastPassedArtifact',
+        {
+          parameterName: '/remitos/staging/releases/last-passed',
+          description:
+            'Metadata for the latest artifact that successfully passed staging',
+          stringValue: JSON.stringify({
+            status: 'NOT_APPROVED',
+            reason: 'No staging-passed release has been recorded yet.',
+          }),
+          tier: ssm.ParameterTier.STANDARD,
+        },
+      );
+
+      new cdk.CfnOutput(this, 'StagingApprovalParameterName', {
+        value: stagingApprovalParameter.parameterName,
+        description:
+          'SSM parameter containing the latest staging-passed artifact',
+      });
+
+      new cdk.CfnOutput(this, 'StagingApprovalParameterArn', {
+        value: stagingApprovalParameter.parameterArn,
+        description:
+          'ARN of the staging release approval parameter',
+      });
+
+      // Dedicated staging GitHub Actions runner role.
+      // This role deliberately has no production deployment permissions.
+      const runnerRole = new iam.Role(this, 'StagingRunnerRole', {
+        roleName: 'codebuild-remitos-staging-runner-role',
+        assumedBy: new iam.ServicePrincipal('codebuild.amazonaws.com'),
+        description:
+          'Least-privilege service role for the RemitOS staging GitHub Actions runner',
+      });
+
+      // Permission to use the existing GitHub App connection.
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            'codeconnections:GetConnection',
+            'codeconnections:GetConnectionToken',
+          ],
+          resources: [
+            'arn:aws:codeconnections:us-east-2:970478134604:connection/43b3300b-c43e-43c0-a366-ebfd5e52dc9a',
+          ],
+        }),
+      );
+
+      // Dedicated CloudWatch log group for the runner.
+      const runnerLogGroup = new logs.LogGroup(this, 'StagingRunnerLogGroup', {
+        logGroupName: '/aws/codebuild/remitos-staging',
+        retention: logs.RetentionDays.TWO_WEEKS,
+        removalPolicy: cdk.RemovalPolicy.RETAIN,
+      });
+
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            'logs:CreateLogStream',
+            'logs:PutLogEvents',
+          ],
+          resources: [
+            `${runnerLogGroup.logGroupArn}:*`,
+          ],
+        }),
+      );
+
+      // CodeBuild-hosted GitHub Actions runner project.
+      // The account-level GitHub source credential is reused.
+      const runnerProject = new codebuild.CfnProject(
+        this,
+        'StagingGitHubActionsRunner',
+        {
+          name: 'remitos-staging',
+          description:
+            'CodeBuild-hosted GitHub Actions runner for RemitOS staging CI',
+          serviceRole: runnerRole.roleArn,
+          timeoutInMinutes: 60,
+          concurrentBuildLimit: 5,
+          artifacts: {
+            type: 'NO_ARTIFACTS',
+          },
+          environment: {
+            type: 'LINUX_CONTAINER',
+            computeType: 'BUILD_GENERAL1_SMALL',
+            image: 'aws/codebuild/amazonlinux-x86_64-standard:6.0',
+            imagePullCredentialsType: 'CODEBUILD',
+            privilegedMode: false,
+          },
+          source: {
+            type: 'GITHUB',
+            location:
+              'https://github.com/sirfrajendra/aws-serverless-cicd-demo',
+            buildSpec: '',
+          },
+          triggers: {
+            webhook: true,
+            filterGroups: [
+              [
+                {
+                  type: 'EVENT',
+                  pattern: 'WORKFLOW_JOB_QUEUED',
+                },
+              ],
+            ],
+          },
+          logsConfig: {
+            cloudWatchLogs: {
+              status: 'ENABLED',
+              groupName: runnerLogGroup.logGroupName,
+            },
+            s3Logs: {
+              status: 'DISABLED',
+            },
+          },
+          tags: [
+            {
+              key: 'Application',
+              value: 'RemitOS',
+            },
+            {
+              key: 'Environment',
+              value: 'Staging',
+            },
+            {
+              key: 'ManagedBy',
+              value: 'CDK',
+            },
+          ],
+        },
+      );
+
+      runnerProject.node.addDependency(runnerRole);
+      runnerProject.node.addDependency(runnerLogGroup);
+
+      // Runner outputs.
+      new cdk.CfnOutput(this, 'StagingRunnerProjectName', {
+        value: runnerProject.name!,
+        description: 'CodeBuild GitHub Actions runner project name',
+      });
+
+      new cdk.CfnOutput(this, 'StagingRunnerProjectArn', {
+        value: runnerProject.attrArn,
+        description: 'CodeBuild GitHub Actions runner project ARN',
+      });
+
+      new cdk.CfnOutput(this, 'StagingRunnerRoleArn', {
+        value: runnerRole.roleArn,
+        description: 'IAM role used by the staging runner',
       });
     }
   }

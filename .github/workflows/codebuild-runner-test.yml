@@ -1,0 +1,21 @@
+
+name: CodeBuild Runner Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  runner-test:
+    runs-on:
+      - codebuild-remitos-staging-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Confirm CodeBuild runner
+        run: |
+          echo "Hello from AWS CodeBuild runner"
+          echo "Runner name: $RUNNER_NAME"
+          echo "Operating system:"
+          uname -a
