@@ -19,3 +19,23 @@ jobs:
           echo "Runner name: $RUNNER_NAME"
           echo "Operating system:"
           uname -a
+
+      - name: Check AWS identity
+        run: |
+          aws sts get-caller-identity
+
+      - name: Test staging CDK deployment role
+        run: |
+          aws sts assume-role \
+            --role-arn arn:aws:iam::970478134604:role/cdk-hnb659fds-deploy-role-970478134604-us-east-2 \
+            --role-session-name staging-deploy-role-test \
+            --query 'AssumedRoleUser.Arn' \
+            --output text
+
+      - name: Test staging CDK file publishing role
+        run: |
+          aws sts assume-role \
+            --role-arn arn:aws:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-east-2 \
+            --role-session-name staging-file-publishing-role-test \
+            --query 'AssumedRoleUser.Arn' \
+            --output text

@@ -190,6 +190,19 @@ export class InfrastructureStack extends cdk.Stack {
         }),
       );
 
+      // Allow the staging runner to assume only the staging CDK roles.
+      // No production deployment roles are included here.
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['sts:AssumeRole'],
+          resources: [
+            'arn:aws:iam::970478134604:role/cdk-hnb659fds-deploy-role-970478134604-us-east-2',
+            'arn:aws:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-east-2',
+          ],
+        }),
+      );
+
       // Dedicated disposable CloudWatch log group for the runner.
       const runnerLogGroup = new logs.LogGroup(this, 'StagingRunnerLogGroup', {
         logGroupName: '/aws/codebuild/remitos-staging',
