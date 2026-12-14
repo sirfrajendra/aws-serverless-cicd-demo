@@ -1,10 +1,11 @@
 
-name: Staging Release Validation
+name: Staging Release
 
 on:
   push:
     branches:
       - Release
+      - 'Release/v*'
 
   workflow_dispatch:
 
@@ -16,14 +17,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Build, Test and Synthesize Staging
+  release:
+    name: Build, Deploy, Test and Package Staging
     runs-on:
       - codebuild-remitos-staging-${{ github.run_id }}-${{ github.run_attempt }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify release branch
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          case "$GITHUB_REF_NAME" in
+            Release|Release/v*)
+              echo "Approved release branch: $GITHUB_REF_NAME"
+              ;;
+            *)
+              echo "ERROR: Staging releases are allowed only from Release or Release/v* branches."
+              exit 1
+              ;;
+          esac
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -49,9 +65,264 @@ jobs:
         working-directory: infrastructure
         run: npm test -- --runInBand
 
-      - name: Synthesize staging stack
+      - name: Synthesize all CDK stacks
         working-directory: infrastructure
-        run: npx cdk synth StagingStack
+        run: |
+          set -euo pipefail
 
-      - name: Confirm validation completed
-        run: echo "Staging build, tests and CDK synthesis completed successfully."
+          npx cdk synth
+
+          test -f cdk.out/StagingStack.template.json
+          test -f cdk.out/ProductionStack.template.json
+
+          echo "Both staging and production templates are present."
+
+      - name: Deploy staging and run GraphQL smoke test
+        id: staging
+        working-directory: infrastructure
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Deploy the exact assembly synthesized in the previous step.
+          npx cdk deploy StagingStack \
+            --app cdk.out \
+            --require-approval never
+
+          # Read outputs from StagingStack.
+          GRAPHQL_API_URL="$(aws cloudformation describe-stacks \
+            --stack-name StagingStack \
+            --region us-east-2 \
+            --query "Stacks[0].Outputs[?OutputKey=='GraphQLApiUrl'].OutputValue | [0]" \
+            --output text)"
+
+          GRAPHQL_API_KEY="$(aws cloudformation describe-stacks \
+            --stack-name StagingStack \
+            --region us-east-2 \
+            --query "Stacks[0].Outputs[?OutputKey=='GraphQLApiKey'].OutputValue | [0]" \
+            --output text)"
+
+          ARTIFACT_BUCKET="$(aws cloudformation describe-stacks \
+            --stack-name StagingStack \
+            --region us-east-2 \
+            --query "Stacks[0].Outputs[?OutputKey=='ReleaseArtifactsBucketName'].OutputValue | [0]" \
+            --output text)"
+
+          # Never print the API key in workflow logs.
+          if [[ -z "$GRAPHQL_API_URL" || "$GRAPHQL_API_URL" == "None" ]]; then
+            echo "ERROR: Could not retrieve GraphQL API URL."
+            exit 1
+          fi
+
+          if [[ -z "$GRAPHQL_API_KEY" || "$GRAPHQL_API_KEY" == "None" ]]; then
+            echo "ERROR: Could not retrieve GraphQL API key."
+            exit 1
+          fi
+
+          if [[ -z "$ARTIFACT_BUCKET" || "$ARTIFACT_BUCKET" == "None" ]]; then
+            echo "ERROR: Could not retrieve release artifact bucket."
+            exit 1
+          fi
+
+          echo "::add-mask::$GRAPHQL_API_KEY"
+
+          # Read-only smoke test: listTasks does not create or modify data.
+          GRAPHQL_API_URL="$GRAPHQL_API_URL" \
+          GRAPHQL_API_KEY="$GRAPHQL_API_KEY" \
+          node --input-type=module <<'NODE'
+          const url = process.env.GRAPHQL_API_URL;
+          const apiKey = process.env.GRAPHQL_API_KEY;
+
+          const query = `
+            query SmokeTest {
+              listTasks {
+                id
+                title
+                status
+              }
+            }
+          `;
+
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': apiKey,
+            },
+            body: JSON.stringify({ query }),
+          });
+
+          let result;
+
+          try {
+            result = await response.json();
+          } catch {
+            throw new Error('GraphQL returned a non-JSON response.');
+          }
+
+          if (!response.ok) {
+            throw new Error(
+              `GraphQL HTTP request failed with status ${response.status}.`
+            );
+          }
+
+          if (result.errors?.length) {
+            throw new Error(
+              `GraphQL returned errors: ${JSON.stringify(result.errors)}`
+            );
+          }
+
+          if (!Array.isArray(result.data?.listTasks)) {
+            throw new Error('GraphQL smoke test did not return a listTasks array.');
+          }
+
+          console.log('GraphQL smoke test passed.');
+          console.log(`Tasks returned: ${result.data.listTasks.length}`);
+          NODE
+
+          echo "artifact_bucket=$ARTIFACT_BUCKET" >> "$GITHUB_OUTPUT"
+
+      - name: Package and upload staging-passed CDK assembly
+        id: artifact
+        shell: bash
+        env:
+          ARTIFACT_BUCKET: ${{ steps.staging.outputs.artifact_bucket }}
+        run: |
+          set -euo pipefail
+
+          ARCHIVE="$RUNNER_TEMP/cdk-assembly-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.zip"
+
+          # Package the exact assembly that was deployed to staging.
+          python3 - "$ARCHIVE" <<'PY'
+          import json
+          import sys
+          import zipfile
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          archive_path = Path(sys.argv[1])
+          assembly_dir = Path("infrastructure/cdk.out")
+
+          if not assembly_dir.is_dir():
+              raise SystemExit("ERROR: CDK assembly directory is missing.")
+
+          files = sorted(path for path in assembly_dir.rglob("*") if path.is_file())
+
+          if not files:
+              raise SystemExit("ERROR: CDK assembly is empty.")
+
+          metadata = {
+              "gitCommit": __import__("os").environ["GITHUB_SHA"],
+              "branch": __import__("os").environ["GITHUB_REF_NAME"],
+              "workflowRunId": __import__("os").environ["GITHUB_RUN_ID"],
+              "workflowRunAttempt": __import__("os").environ["GITHUB_RUN_ATTEMPT"],
+              "createdAt": datetime.now(timezone.utc).isoformat(),
+              "includedStacks": ["StagingStack", "ProductionStack"],
+          }
+
+          with zipfile.ZipFile(
+              archive_path,
+              mode="w",
+              compression=zipfile.ZIP_DEFLATED,
+          ) as archive:
+              for file_path in files:
+                  archive.write(
+                      file_path,
+                      file_path.relative_to(assembly_dir).as_posix(),
+                  )
+
+              archive.writestr(
+                  "release-metadata.json",
+                  json.dumps(metadata, indent=2),
+              )
+
+          print(f"Created CDK assembly archive: {archive_path}")
+          print(f"Included {len(files)} assembly files.")
+          PY
+
+          # Calculate SHA-256 of the completed archive.
+          SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+
+          S3_KEY="releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/cdk-assembly.zip"
+
+          echo "Uploading staging-passed artifact to S3..."
+
+          VERSION_ID="$(aws s3api put-object \
+            --region us-east-2 \
+            --bucket "$ARTIFACT_BUCKET" \
+            --key "$S3_KEY" \
+            --body "$ARCHIVE" \
+            --checksum-algorithm SHA256 \
+            --query 'VersionId' \
+            --output text)"
+
+          if [[ -z "$VERSION_ID" || "$VERSION_ID" == "None" ]]; then
+            echo "ERROR: S3 did not return an object version ID."
+            exit 1
+          fi
+
+          echo "S3 upload completed."
+          echo "Artifact SHA-256: $SHA256"
+          echo "Artifact version ID received."
+
+          # Prepare the staging-passed record.
+          export ARTIFACT_BUCKET
+          export S3_KEY
+          export VERSION_ID
+          export SHA256
+
+          PARAM_VALUE="$(python3 <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+
+          record = {
+              "status": "PASS",
+              "bucket": os.environ["ARTIFACT_BUCKET"],
+              "key": os.environ["S3_KEY"],
+              "versionId": os.environ["VERSION_ID"],
+              "sha256": os.environ["SHA256"],
+              "gitCommit": os.environ["GITHUB_SHA"],
+              "branch": os.environ["GITHUB_REF_NAME"],
+              "workflowRunId": os.environ["GITHUB_RUN_ID"],
+              "workflowRunAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "passedAt": datetime.now(timezone.utc).isoformat(),
+          }
+
+          print(json.dumps(record, separators=(",", ":")))
+          PY
+          )"
+
+          # Select the appropriate staging-passed record.
+          # Only Release updates the default production promotion pointer.
+          if [[ "$GITHUB_REF_NAME" == "Release" ]]; then
+            PARAMETER_NAME="/remitos/staging/releases/last-passed"
+          else
+            BRANCH_SLUG="${GITHUB_REF_NAME//\//-}"
+            PARAMETER_NAME="/remitos/staging/releases/branches/${BRANCH_SLUG}/last-passed"
+          fi
+
+          # Update the selected record only after deployment,
+          # smoke testing and artifact upload have succeeded.
+          aws ssm put-parameter \
+            --region us-east-2 \
+            --name "$PARAMETER_NAME" \
+            --type String \
+            --overwrite \
+            --value "$PARAM_VALUE"
+
+          echo "Staging-passed SSM record updated: $PARAMETER_NAME"
+
+          echo "artifact_key=$S3_KEY" >> "$GITHUB_OUTPUT"
+          echo "artifact_version_id=$VERSION_ID" >> "$GITHUB_OUTPUT"
+          echo "artifact_sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "parameter_name=$PARAMETER_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Confirm staging release completed
+        shell: bash
+        run: |
+          echo "Staging release completed successfully."
+          echo "Commit: $GITHUB_SHA"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Artifact key: ${{ steps.artifact.outputs.artifact_key }}"
+          echo "Artifact SHA-256: ${{ steps.artifact.outputs.artifact_sha256 }}"

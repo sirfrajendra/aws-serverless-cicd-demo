@@ -176,6 +176,24 @@ export class InfrastructureStack extends cdk.Stack {
           'Least-privilege service role for the RemitOS staging GitHub Actions runner',
       });
 
+      // Allow the staging runner to upload release artifacts
+      // to this staging artifact bucket only.
+      artifactBucket.grantPut(runnerRole);
+
+      // Allow the staging runner to update release metadata
+      // parameters only within the staging release namespace.
+      // This supports the default Release pointer and
+      // separate Release/vX.Y maintenance branch records.
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['ssm:PutParameter'],
+          resources: [
+            'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/*',
+          ],
+        }),
+      );
+
       // Permission to use the existing GitHub App connection.
       runnerRole.addToPolicy(
         new iam.PolicyStatement({
@@ -199,6 +217,17 @@ export class InfrastructureStack extends cdk.Stack {
           resources: [
             'arn:aws:iam::970478134604:role/cdk-hnb659fds-deploy-role-970478134604-us-east-2',
             'arn:aws:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-east-2',
+          ],
+        }),
+      );
+
+      // Allow the staging runner to read outputs from StagingStack only.
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['cloudformation:DescribeStacks'],
+          resources: [
+            'arn:aws:cloudformation:us-east-2:970478134604:stack/StagingStack/*',
           ],
         }),
       );
