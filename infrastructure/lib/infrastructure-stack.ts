@@ -14,6 +14,8 @@ import * as path from 'node:path';
 
 interface InfrastructureStackProps extends cdk.StackProps {
   createArtifactBucket?: boolean;
+  enableProductionDeployment?: boolean;
+  stagingArtifactBucketName?: string;
 }
 
 export class InfrastructureStack extends cdk.Stack {
@@ -116,7 +118,10 @@ export class InfrastructureStack extends cdk.Stack {
       value: taskTable.tableName,
     });
 
-    // Staging-only release resources.
+    // ============================================================
+    // STAGING-ONLY RELEASE RESOURCES
+    // ============================================================
+
     if (props?.createArtifactBucket) {
       // Disposable, versioned release-artifact bucket.
       // All object versions are deleted when the stack is deleted.
@@ -163,8 +168,7 @@ export class InfrastructureStack extends cdk.Stack {
 
       new cdk.CfnOutput(this, 'StagingApprovalParameterArn', {
         value: stagingApprovalParameter.parameterArn,
-        description:
-          'ARN of the staging release approval parameter',
+        description: 'ARN of the staging release approval parameter',
       });
 
       // Dedicated staging GitHub Actions runner role.
@@ -181,9 +185,7 @@ export class InfrastructureStack extends cdk.Stack {
       artifactBucket.grantPut(runnerRole);
 
       // Allow the staging runner to update release metadata
-      // parameters only within the staging release namespace.
-      // This supports the default Release pointer and
-      // separate Release/vX.Y maintenance branch records.
+      // within the staging release namespace.
       runnerRole.addToPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
@@ -194,7 +196,7 @@ export class InfrastructureStack extends cdk.Stack {
         }),
       );
 
-      // Permission to use the existing GitHub App connection.
+      // Permission to use the existing GitHub connection.
       runnerRole.addToPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
@@ -208,8 +210,7 @@ export class InfrastructureStack extends cdk.Stack {
         }),
       );
 
-      // Allow the staging runner to assume only the staging CDK roles.
-      // No production deployment roles are included here.
+      // Allow the staging runner to assume only staging CDK roles.
       runnerRole.addToPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
@@ -221,7 +222,7 @@ export class InfrastructureStack extends cdk.Stack {
         }),
       );
 
-      // Allow the staging runner to read outputs from StagingStack only.
+      // Allow the staging runner to read StagingStack outputs only.
       runnerRole.addToPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
@@ -253,7 +254,6 @@ export class InfrastructureStack extends cdk.Stack {
       );
 
       // CodeBuild-hosted GitHub Actions runner project.
-      // The account-level GitHub source credential is reused.
       const runnerProject = new codebuild.CfnProject(
         this,
         'StagingGitHubActionsRunner',
@@ -301,18 +301,9 @@ export class InfrastructureStack extends cdk.Stack {
             },
           },
           tags: [
-            {
-              key: 'Application',
-              value: 'RemitOS',
-            },
-            {
-              key: 'Environment',
-              value: 'Staging',
-            },
-            {
-              key: 'ManagedBy',
-              value: 'CDK',
-            },
+            { key: 'Application', value: 'RemitOS' },
+            { key: 'Environment', value: 'Staging' },
+            { key: 'ManagedBy', value: 'CDK' },
           ],
         },
       );
@@ -320,7 +311,6 @@ export class InfrastructureStack extends cdk.Stack {
       runnerProject.node.addDependency(runnerRole);
       runnerProject.node.addDependency(runnerLogGroup);
 
-      // Runner outputs.
       new cdk.CfnOutput(this, 'StagingRunnerProjectName', {
         value: runnerProject.name!,
         description: 'CodeBuild GitHub Actions runner project name',
@@ -334,6 +324,234 @@ export class InfrastructureStack extends cdk.Stack {
       new cdk.CfnOutput(this, 'StagingRunnerRoleArn', {
         value: runnerRole.roleArn,
         description: 'IAM role used by the staging runner',
+      });
+    }
+
+    // ============================================================
+    // PRODUCTION-ONLY DEPLOYMENT RESOURCES
+    // ============================================================
+
+    if (props?.enableProductionDeployment) {
+      if (!props.stagingArtifactBucketName) {
+        throw new Error(
+          'stagingArtifactBucketName is required when production deployment is enabled.',
+        );
+      }
+
+      if (cdk.Stack.of(this).region !== 'us-west-2') {
+        throw new Error(
+          'The RemitOS production deployment project must be deployed in us-west-2.',
+        );
+      }
+
+      const stagingBucketName = props.stagingArtifactBucketName;
+      const stagingReleaseParameterArn =
+        'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed';
+
+      // Dedicated production deployment IAM role.
+      // This role is assumed by CodeBuild, not by GitHub Actions.
+      const productionRole = new iam.Role(this, 'ProductionDeploymentRole', {
+        roleName: 'codebuild-remitos-production-deploy-role',
+        assumedBy: new iam.ServicePrincipal('codebuild.amazonaws.com'),
+        description:
+          'Dedicated CodeBuild service role for deploying staging-passed RemitOS releases to production',
+      });
+
+      // Read only the approved staging release record.
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['ssm:GetParameter'],
+          resources: [stagingReleaseParameterArn],
+        }),
+      );
+
+      // Read objects and exact object versions from the staging bucket only.
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['s3:GetBucketLocation'],
+          resources: [`arn:aws:s3:::${stagingBucketName}`],
+        }),
+      );
+
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            's3:GetObject',
+            's3:GetObjectVersion',
+          ],
+          resources: [`arn:aws:s3:::${stagingBucketName}/*`],
+        }),
+      );
+
+      // Allow this production project to assume only the production
+      // CDK deployment and file-publishing roles.
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['sts:AssumeRole'],
+          resources: [
+            'arn:aws:iam::970478134604:role/cdk-hnb659fds-deploy-role-970478134604-us-west-2',
+            'arn:aws:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-west-2',
+          ],
+        }),
+      );
+
+      // Production deployment logs.
+      const productionLogGroup = new logs.LogGroup(
+        this,
+        'ProductionDeploymentLogGroup',
+        {
+          logGroupName: '/aws/codebuild/remitos-production',
+          retention: logs.RetentionDays.TWO_WEEKS,
+          removalPolicy: cdk.RemovalPolicy.DESTROY,
+        },
+      );
+
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            'logs:CreateLogStream',
+            'logs:PutLogEvents',
+          ],
+          resources: [
+            `${productionLogGroup.logGroupArn}:*`,
+          ],
+        }),
+      );
+
+      // Production build specification.
+      // Only the main Release branch can currently be promoted.
+      // The exact S3 object version and SHA-256 are verified
+      // before the production CDK deployment.
+      const productionBuildSpec = [
+        'version: 0.2',
+        'phases:',
+        '  install:',
+        '    commands:',
+        '      - npm install --global aws-cdk@2.1149.0',
+        '  build:',
+        '    commands:',
+        '      - aws ssm get-parameter --region us-east-2 --name /remitos/staging/releases/last-passed --query Parameter.Value --output text > /tmp/remitos-release.json',
+        '      - |',
+        '        python3 - <<\'PY\'',
+        '        import json',
+        '        import os',
+        '        import re',
+        '        import sys',
+        '        ',
+        '        with open("/tmp/remitos-release.json", encoding="utf-8") as f:',
+        '            d = json.load(f)',
+        '        ',
+        '        required = ["status", "bucket", "key", "versionId", "sha256", "gitCommit", "branch"]',
+        '        missing = [k for k in required if not d.get(k)]',
+        '        if missing:',
+        '            sys.exit("Missing release fields: " + str(missing))',
+        '        ',
+        '        if d["status"] != "PASS":',
+        '            sys.exit("Staging release is not PASS")',
+        '        ',
+        '        if d["bucket"] != os.environ["STAGING_ARTIFACT_BUCKET"]:',
+        '            sys.exit("Unexpected artifact bucket")',
+        '        ',
+        '        if d["branch"] != "Release":',
+        '            sys.exit("Only the Release branch can be promoted")',
+        '        ',
+        '        if not re.fullmatch(r"[0-9a-f]{64}", d["sha256"]):',
+        '            sys.exit("Invalid SHA-256")',
+        '        ',
+        '        if not re.fullmatch(r"[0-9a-f]{40}", d["gitCommit"]):',
+        '            sys.exit("Invalid commit SHA")',
+        '        ',
+        '        if not d["key"].startswith("releases/") or not re.fullmatch(r"[A-Za-z0-9/_+=.-]+", d["key"]):',
+        '            sys.exit("Invalid artifact key")',
+        '        ',
+        '        if not re.fullmatch(r"[A-Za-z0-9._+-]+", d["versionId"]):',
+        '            sys.exit("Invalid S3 version ID")',
+        '        ',
+        '        print("Staging release record validation passed")',
+        '        PY',
+        '      - export ARTIFACT_KEY=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'key\'])")',
+        '      - export ARTIFACT_VERSION_ID=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'versionId\'])")',
+        '      - export ARTIFACT_SHA256=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'sha256\'])")',
+        '      - mkdir -p /tmp/remitos-production-assembly',
+        '      - aws s3api get-object --region us-east-2 --bucket "$STAGING_ARTIFACT_BUCKET" --key "$ARTIFACT_KEY" --version-id "$ARTIFACT_VERSION_ID" /tmp/remitos-cdk-assembly.zip',
+        '      - echo "$ARTIFACT_SHA256  /tmp/remitos-cdk-assembly.zip" > /tmp/remitos-assembly.sha256',
+        '      - sha256sum --check /tmp/remitos-assembly.sha256',
+        '      - unzip -q /tmp/remitos-cdk-assembly.zip -d /tmp/remitos-production-assembly',
+        '      - test -f /tmp/remitos-production-assembly/manifest.json',
+        '      - test -f /tmp/remitos-production-assembly/ProductionStack.template.json',
+        '      - cdk deploy ProductionStack --app /tmp/remitos-production-assembly --require-approval never',
+      ].join('\n');
+
+      // CodeBuild project has no GitHub source and no webhook.
+      const productionProject = new codebuild.CfnProject(
+        this,
+        'ProductionDeploymentProject',
+        {
+          name: 'remitos-production',
+          description:
+            'Deploys only the latest verified staging-passed RemitOS release',
+          serviceRole: productionRole.roleArn,
+          timeoutInMinutes: 60,
+          concurrentBuildLimit: 1,
+          artifacts: {
+            type: 'NO_ARTIFACTS',
+          },
+          environment: {
+            type: 'LINUX_CONTAINER',
+            computeType: 'BUILD_GENERAL1_SMALL',
+            image: 'aws/codebuild/amazonlinux-x86_64-standard:6.0',
+            imagePullCredentialsType: 'CODEBUILD',
+            privilegedMode: false,
+            environmentVariables: [
+              {
+                name: 'STAGING_ARTIFACT_BUCKET',
+                value: stagingBucketName,
+                type: 'PLAINTEXT',
+              },
+            ],
+          },
+          source: {
+            type: 'NO_SOURCE',
+            buildSpec: productionBuildSpec,
+          },
+          logsConfig: {
+            cloudWatchLogs: {
+              status: 'ENABLED',
+              groupName: productionLogGroup.logGroupName,
+            },
+            s3Logs: {
+              status: 'DISABLED',
+            },
+          },
+          tags: [
+            { key: 'Application', value: 'RemitOS' },
+            { key: 'Environment', value: 'Production' },
+            { key: 'ManagedBy', value: 'CDK' },
+          ],
+        },
+      );
+
+      productionProject.node.addDependency(productionRole);
+      productionProject.node.addDependency(productionLogGroup);
+
+      new cdk.CfnOutput(this, 'ProductionDeploymentProjectName', {
+        value: productionProject.name!,
+        description: 'CodeBuild project used for production deployments',
+      });
+
+      new cdk.CfnOutput(this, 'ProductionDeploymentProjectArn', {
+        value: productionProject.attrArn,
+        description: 'ARN of the production deployment CodeBuild project',
+      });
+
+      new cdk.CfnOutput(this, 'ProductionDeploymentRoleArn', {
+        value: productionRole.roleArn,
+        description: 'Dedicated IAM role for production deployment CodeBuild',
       });
     }
   }

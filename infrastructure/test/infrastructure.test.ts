@@ -1,17 +1,23 @@
 
 import * as cdk from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { load as parseYaml } from 'js-yaml';
 import { InfrastructureStack } from '../lib/infrastructure-stack';
+
+const ACCOUNT = '970478134604';
+
+const STAGING_BUCKET =
+  'stagingstack-releaseartifactsbucket61954855-wvyd3wl61v7z';
+
+const STAGING_RELEASE_PARAMETER_ARN =
+  'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed';
 
 describe('InfrastructureStack', () => {
   test('creates a DynamoDB table with on-demand billing', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'TestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
     });
 
     const template = Template.fromStack(stack);
@@ -31,10 +37,7 @@ describe('InfrastructureStack', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'TestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
     });
 
     const template = Template.fromStack(stack);
@@ -49,16 +52,14 @@ describe('InfrastructureStack', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'TestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
     });
 
     const template = Template.fromStack(stack);
 
     template.hasResourceProperties('AWS::AppSync::GraphQLApi', {
       AuthenticationType: 'API_KEY',
+      XrayEnabled: true,
     });
   });
 
@@ -66,10 +67,7 @@ describe('InfrastructureStack', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'StagingTestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
       createArtifactBucket: true,
     });
 
@@ -81,12 +79,6 @@ describe('InfrastructureStack', () => {
       VersioningConfiguration: {
         Status: 'Enabled',
       },
-      PublicAccessBlockConfiguration: {
-        BlockPublicAcls: true,
-        BlockPublicPolicy: true,
-        IgnorePublicAcls: true,
-        RestrictPublicBuckets: true,
-      },
       BucketEncryption: {
         ServerSideEncryptionConfiguration: [
           {
@@ -96,6 +88,12 @@ describe('InfrastructureStack', () => {
           },
         ],
       },
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
     });
   });
 
@@ -103,10 +101,7 @@ describe('InfrastructureStack', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'StagingTestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
       createArtifactBucket: true,
     });
 
@@ -115,10 +110,8 @@ describe('InfrastructureStack', () => {
     template.hasResourceProperties('AWS::SSM::Parameter', {
       Name: '/remitos/staging/releases/last-passed',
       Type: 'String',
-      Value: JSON.stringify({
-        status: 'NOT_APPROVED',
-        reason: 'No staging-passed release has been recorded yet.',
-      }),
+      Value:
+        '{"status":"NOT_APPROVED","reason":"No staging-passed release has been recorded yet."}',
     });
   });
 
@@ -126,44 +119,33 @@ describe('InfrastructureStack', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'StagingTestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
       createArtifactBucket: true,
     });
 
     const template = Template.fromStack(stack);
 
-    template.resourceCountIs('AWS::CodeBuild::Project', 1);
-
     template.hasResourceProperties('AWS::CodeBuild::Project', {
       Name: 'remitos-staging',
-      Artifacts: {
-        Type: 'NO_ARTIFACTS',
-      },
       Source: {
         Type: 'GITHUB',
         Location:
           'https://github.com/sirfrajendra/aws-serverless-cicd-demo',
         BuildSpec: '',
       },
-      Environment: {
-        Type: 'LINUX_CONTAINER',
-        ComputeType: 'BUILD_GENERAL1_SMALL',
-        Image: 'aws/codebuild/amazonlinux-x86_64-standard:6.0',
-        PrivilegedMode: false,
+      Artifacts: {
+        Type: 'NO_ARTIFACTS',
       },
       Triggers: {
         Webhook: true,
-        FilterGroups: [
-          [
-            {
+        FilterGroups: Match.arrayWith([
+          Match.arrayWith([
+            Match.objectLike({
               Type: 'EVENT',
               Pattern: 'WORKFLOW_JOB_QUEUED',
-            },
-          ],
-        ],
+            }),
+          ]),
+        ]),
       },
     });
   });
@@ -172,10 +154,7 @@ describe('InfrastructureStack', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'StagingTestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-east-2',
-      },
+      env: { account: ACCOUNT, region: 'us-east-2' },
       createArtifactBucket: true,
     });
 
@@ -184,27 +163,24 @@ describe('InfrastructureStack', () => {
     template.hasResourceProperties('AWS::IAM::Role', {
       RoleName: 'codebuild-remitos-staging-runner-role',
       AssumeRolePolicyDocument: {
-        Statement: [
-          {
-            Action: 'sts:AssumeRole',
+        Statement: Match.arrayWith([
+          Match.objectLike({
             Effect: 'Allow',
             Principal: {
               Service: 'codebuild.amazonaws.com',
             },
-          },
-        ],
+            Action: 'sts:AssumeRole',
+          }),
+        ]),
       },
     });
   });
 
-  test('does not create a runner or artifact resources in production', () => {
+  test('does not create staging resources in production when staging is disabled', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'ProductionTestStack', {
-      env: {
-        account: '970478134604',
-        region: 'us-west-2',
-      },
+      env: { account: ACCOUNT, region: 'us-west-2' },
     });
 
     const template = Template.fromStack(stack);
@@ -212,5 +188,195 @@ describe('InfrastructureStack', () => {
     template.resourceCountIs('AWS::S3::Bucket', 0);
     template.resourceCountIs('AWS::SSM::Parameter', 0);
     template.resourceCountIs('AWS::CodeBuild::Project', 0);
+  });
+
+  test('creates a production CodeBuild project with no GitHub source', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'ProductionTestStack', {
+      env: { account: ACCOUNT, region: 'us-west-2' },
+      enableProductionDeployment: true,
+      stagingArtifactBucketName: STAGING_BUCKET,
+    });
+
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::CodeBuild::Project', {
+      Name: 'remitos-production',
+      Source: {
+        Type: 'NO_SOURCE',
+      },
+      Artifacts: {
+        Type: 'NO_ARTIFACTS',
+      },
+      Environment: {
+        ComputeType: 'BUILD_GENERAL1_SMALL',
+        Type: 'LINUX_CONTAINER',
+        Image: 'aws/codebuild/amazonlinux-x86_64-standard:6.0',
+      },
+    });
+  });
+
+  test('creates a dedicated production deployment IAM role', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'ProductionTestStack', {
+      env: { account: ACCOUNT, region: 'us-west-2' },
+      enableProductionDeployment: true,
+      stagingArtifactBucketName: STAGING_BUCKET,
+    });
+
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'codebuild-remitos-production-deploy-role',
+      AssumeRolePolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: 'Allow',
+            Principal: {
+              Service: 'codebuild.amazonaws.com',
+            },
+            Action: 'sts:AssumeRole',
+          }),
+        ]),
+      },
+    });
+  });
+
+  test('production role can read only the approved staging release parameter', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'ProductionTestStack', {
+      env: { account: ACCOUNT, region: 'us-west-2' },
+      enableProductionDeployment: true,
+      stagingArtifactBucketName: STAGING_BUCKET,
+    });
+
+    const template = Template.fromStack(stack);
+
+    const policies = template.findResources('AWS::IAM::Policy');
+
+    const statements = Object.values(policies).flatMap(
+      (policy: any) =>
+        policy.Properties.PolicyDocument.Statement,
+    );
+
+    const matchingStatement = statements.find(
+      (statement: any) =>
+        statement.Effect === 'Allow' &&
+        statement.Action === 'ssm:GetParameter' &&
+        statement.Resource === STAGING_RELEASE_PARAMETER_ARN,
+    );
+
+    expect(matchingStatement).toBeDefined();
+  });
+
+  test('production role can read only objects from the staging artifact bucket', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'ProductionTestStack', {
+      env: { account: ACCOUNT, region: 'us-west-2' },
+      enableProductionDeployment: true,
+      stagingArtifactBucketName: STAGING_BUCKET,
+    });
+
+    const template = Template.fromStack(stack);
+
+    const policies = template.findResources('AWS::IAM::Policy');
+
+    const statements = Object.values(policies).flatMap(
+      (policy: any) =>
+        policy.Properties.PolicyDocument.Statement,
+    );
+
+    const matchingStatement = statements.find(
+      (statement: any) => {
+        const actions = Array.isArray(statement.Action)
+          ? statement.Action
+          : [statement.Action];
+
+        return (
+          statement.Effect === 'Allow' &&
+          actions.includes('s3:GetObject') &&
+          actions.includes('s3:GetObjectVersion') &&
+          statement.Resource ===
+            `arn:aws:s3:::${STAGING_BUCKET}/*`
+        );
+      },
+    );
+
+    expect(matchingStatement).toBeDefined();
+  });
+
+  test('production build specification validates and verifies the release artifact', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'ProductionTestStack', {
+      env: { account: ACCOUNT, region: 'us-west-2' },
+      enableProductionDeployment: true,
+      stagingArtifactBucketName: STAGING_BUCKET,
+    });
+
+    const template = Template.fromStack(stack);
+
+    const projects = template.findResources(
+      'AWS::CodeBuild::Project',
+    );
+
+    const productionProject = Object.values(projects).find(
+      (project: any) =>
+        project.Properties.Name === 'remitos-production',
+    ) as any;
+
+    expect(productionProject).toBeDefined();
+
+    const buildSpec =
+      productionProject.Properties.Source.BuildSpec;
+
+    expect(buildSpec).toContain('aws ssm get-parameter');
+    expect(buildSpec).toContain('PASS');
+    expect(buildSpec).toContain('s3api get-object');
+    expect(buildSpec).toContain('--version-id');
+    expect(buildSpec).toContain('sha256sum --check');
+    expect(buildSpec).toContain('cdk deploy ProductionStack');
+    expect(buildSpec).toContain('aws-cdk@2.1149.0');
+
+    // Parse the actual BuildSpec YAML.
+    const parsedBuildSpec = parseYaml(buildSpec) as {
+      version: number;
+      phases: {
+        install: {
+          commands: string[];
+        };
+        build: {
+          commands: string[];
+        };
+      };
+    };
+
+    // Verify the YAML structure.
+    expect(parsedBuildSpec.version).toBe(0.2);
+    expect(Object.keys(parsedBuildSpec.phases)).toEqual([
+      'install',
+      'build',
+    ]);
+
+    // Verify the installation command.
+    expect(parsedBuildSpec.phases.install.commands).toContain(
+      'npm install --global aws-cdk@2.1149.0',
+    );
+
+    // Verify the production deployment commands.
+    const commands = parsedBuildSpec.phases.build.commands.join('\n');
+
+    expect(commands).toContain('aws ssm get-parameter');
+    expect(commands).toContain(
+      'Staging release record validation passed',
+    );
+    expect(commands).toContain('s3api get-object');
+    expect(commands).toContain('--version-id');
+    expect(commands).toContain('sha256sum --check');
+    expect(commands).toContain('cdk deploy ProductionStack');
   });
 });

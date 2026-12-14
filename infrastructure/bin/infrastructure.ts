@@ -17,10 +17,13 @@ new InfrastructureStack(app, 'StagingStack', {
 });
 
 // Production environment: Oregon (us-west-2)
-// Creates application infrastructure without an artifact bucket.
+// Creates application infrastructure and the production deployment project.
 new InfrastructureStack(app, 'ProductionStack', {
   env: {
     account,
     region: 'us-west-2',
   },
+  enableProductionDeployment: true,
+  stagingArtifactBucketName:
+    'stagingstack-releaseartifactsbucket61954855-wvyd3wl61v7z',
 });
