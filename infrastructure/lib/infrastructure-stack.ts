@@ -3,6 +3,8 @@ import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import * as appsync from 'aws-cdk-lib/aws-appsync';
 import * as codebuild from 'aws-cdk-lib/aws-codebuild';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -144,6 +146,68 @@ export class InfrastructureStack extends cdk.Stack {
         description: 'ARN of the staging release artifacts bucket',
       });
 
+      // ----------------------------------------------------------
+      // STAGING FRONTEND HOSTING
+      // ----------------------------------------------------------
+
+      // Private, versioned and disposable frontend bucket.
+      const stagingUiBucket = new s3.Bucket(this, 'StagingUiBucket', {
+        versioned: true,
+        encryption: s3.BucketEncryption.S3_MANAGED,
+        blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+        enforceSSL: true,
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
+        autoDeleteObjects: true,
+      });
+
+      // CloudFront distribution with private S3 origin using OAC.
+      const stagingUiDistribution = new cloudfront.Distribution(
+        this,
+        'StagingUiDistribution',
+        {
+          defaultRootObject: 'index.html',
+          defaultBehavior: {
+            origin: origins.S3BucketOrigin.withOriginAccessControl(
+              stagingUiBucket,
+            ),
+            viewerProtocolPolicy:
+              cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+            cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          },
+          errorResponses: [
+            {
+              httpStatus: 403,
+              responseHttpStatus: 200,
+              responsePagePath: '/index.html',
+              ttl: cdk.Duration.seconds(0),
+            },
+            {
+              httpStatus: 404,
+              responseHttpStatus: 200,
+              responsePagePath: '/index.html',
+              ttl: cdk.Duration.seconds(0),
+            },
+          ],
+          comment: 'RemitOS staging frontend distribution',
+        },
+      );
+
+      new cdk.CfnOutput(this, 'StagingUiBucketName', {
+        value: stagingUiBucket.bucketName,
+        description: 'Private S3 bucket hosting the staging frontend',
+      });
+
+      new cdk.CfnOutput(this, 'StagingUiDistributionId', {
+        value: stagingUiDistribution.distributionId,
+        description: 'CloudFront distribution ID for staging frontend',
+      });
+
+      new cdk.CfnOutput(this, 'StagingUiDistributionDomainName', {
+        value: stagingUiDistribution.distributionDomainName,
+        description: 'CloudFront URL for the staging frontend',
+      });
+
       // Initial state: no release has passed staging yet.
       const stagingApprovalParameter = new ssm.StringParameter(
         this,
@@ -183,6 +247,42 @@ export class InfrastructureStack extends cdk.Stack {
       // Allow the staging runner to upload release artifacts
       // to this staging artifact bucket only.
       artifactBucket.grantPut(runnerRole);
+
+      // Allow the staging runner to deploy frontend files
+      // only to the staging UI bucket.
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['s3:ListBucket'],
+          resources: [stagingUiBucket.bucketArn],
+        }),
+      );
+
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            's3:PutObject',
+            's3:DeleteObject',
+          ],
+          resources: [stagingUiBucket.arnForObjects('*')],
+        }),
+      );
+
+      // Allow creation and monitoring of invalidations
+      // for the staging CloudFront distribution only.
+      runnerRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            'cloudfront:CreateInvalidation',
+            'cloudfront:GetInvalidation',
+          ],
+          resources: [
+            `arn:aws:cloudfront::${cdk.Stack.of(this).account}:distribution/${stagingUiDistribution.distributionId}`,
+          ],
+        }),
+      );
 
       // Allow the staging runner to update release metadata
       // within the staging release namespace.
@@ -345,8 +445,75 @@ export class InfrastructureStack extends cdk.Stack {
       }
 
       const stagingBucketName = props.stagingArtifactBucketName;
-      const stagingReleaseParameterArn =
-        'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed';
+
+      // The production project can read the main release record
+      // and the branch-specific records for Release/vX.Y.
+      const stagingReleaseParameterArns = [
+        'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed',
+        'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/branches/Release-*/last-passed',
+      ];
+
+      // ----------------------------------------------------------
+      // PRODUCTION FRONTEND HOSTING
+      // ----------------------------------------------------------
+
+      // Private, versioned and disposable production frontend bucket.
+      const productionUiBucket = new s3.Bucket(this, 'ProductionUiBucket', {
+        versioned: true,
+        encryption: s3.BucketEncryption.S3_MANAGED,
+        blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+        enforceSSL: true,
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
+        autoDeleteObjects: true,
+      });
+
+      // CloudFront distribution with private S3 origin using OAC.
+      const productionUiDistribution = new cloudfront.Distribution(
+        this,
+        'ProductionUiDistribution',
+        {
+          defaultRootObject: 'index.html',
+          defaultBehavior: {
+            origin: origins.S3BucketOrigin.withOriginAccessControl(
+              productionUiBucket,
+            ),
+            viewerProtocolPolicy:
+              cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+            cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          },
+          errorResponses: [
+            {
+              httpStatus: 403,
+              responseHttpStatus: 200,
+              responsePagePath: '/index.html',
+              ttl: cdk.Duration.seconds(0),
+            },
+            {
+              httpStatus: 404,
+              responseHttpStatus: 200,
+              responsePagePath: '/index.html',
+              ttl: cdk.Duration.seconds(0),
+            },
+          ],
+          comment: 'RemitOS production frontend distribution',
+        },
+      );
+
+      new cdk.CfnOutput(this, 'ProductionUiBucketName', {
+        value: productionUiBucket.bucketName,
+        description: 'Private S3 bucket hosting the production frontend',
+      });
+
+      new cdk.CfnOutput(this, 'ProductionUiDistributionId', {
+        value: productionUiDistribution.distributionId,
+        description: 'CloudFront distribution ID for production frontend',
+      });
+
+      new cdk.CfnOutput(this, 'ProductionUiDistributionDomainName', {
+        value: productionUiDistribution.distributionDomainName,
+        description: 'CloudFront URL for the production frontend',
+      });
 
       // Dedicated production deployment IAM role.
       // This role is assumed by CodeBuild, not by GitHub Actions.
@@ -357,16 +524,18 @@ export class InfrastructureStack extends cdk.Stack {
           'Dedicated CodeBuild service role for deploying staging-passed RemitOS releases to production',
       });
 
-      // Read only the approved staging release record.
+      // Read the main staging release record or an approved
+      // branch-specific Release/vX.Y record.
       productionRole.addToPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
           actions: ['ssm:GetParameter'],
-          resources: [stagingReleaseParameterArn],
+          resources: stagingReleaseParameterArns,
         }),
       );
 
       // Read objects and exact object versions from the staging bucket only.
+      // This covers both the CDK assembly and frontend build artifacts.
       productionRole.addToPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
@@ -383,6 +552,42 @@ export class InfrastructureStack extends cdk.Stack {
             's3:GetObjectVersion',
           ],
           resources: [`arn:aws:s3:::${stagingBucketName}/*`],
+        }),
+      );
+
+      // Allow production CodeBuild to deploy frontend files
+      // only to the production UI bucket.
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['s3:ListBucket'],
+          resources: [productionUiBucket.bucketArn],
+        }),
+      );
+
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            's3:PutObject',
+            's3:DeleteObject',
+          ],
+          resources: [productionUiBucket.arnForObjects('*')],
+        }),
+      );
+
+      // Allow creation and monitoring of invalidations
+      // for the production distribution only.
+      productionRole.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+            'cloudfront:CreateInvalidation',
+            'cloudfront:GetInvalidation',
+          ],
+          resources: [
+            `arn:aws:cloudfront::${cdk.Stack.of(this).account}:distribution/${productionUiDistribution.distributionId}`,
+          ],
         }),
       );
 
@@ -424,9 +629,9 @@ export class InfrastructureStack extends cdk.Stack {
       );
 
       // Production build specification.
-      // Only the main Release branch can currently be promoted.
-      // The exact S3 object version and SHA-256 are verified
-      // before the production CDK deployment.
+      // The selected SSM parameter must match the release branch.
+      // Both exact artifact versions and their SHA-256 hashes
+      // are validated before production deployment begins.
       const productionBuildSpec = [
         'version: 0.2',
         'phases:',
@@ -435,7 +640,8 @@ export class InfrastructureStack extends cdk.Stack {
         '      - npm install --global aws-cdk@2.1149.0',
         '  build:',
         '    commands:',
-        '      - aws ssm get-parameter --region us-east-2 --name /remitos/staging/releases/last-passed --query Parameter.Value --output text > /tmp/remitos-release.json',
+        '      - test -n "$RELEASE_PARAMETER_NAME"',
+        '      - aws ssm get-parameter --region us-east-2 --name "$RELEASE_PARAMETER_NAME" --query Parameter.Value --output text > /tmp/remitos-release.json',
         '      - |',
         '        python3 - <<\'PY\'',
         '        import json',
@@ -446,7 +652,7 @@ export class InfrastructureStack extends cdk.Stack {
         '        with open("/tmp/remitos-release.json", encoding="utf-8") as f:',
         '            d = json.load(f)',
         '        ',
-        '        required = ["status", "bucket", "key", "versionId", "sha256", "gitCommit", "branch"]',
+        '        required = ["status", "bucket", "key", "versionId", "sha256", "gitCommit", "branch", "frontendBucket", "frontendKey", "frontendVersionId", "frontendSha256", "frontendGitCommit"]',
         '        missing = [k for k in required if not d.get(k)]',
         '        if missing:',
         '            sys.exit("Missing release fields: " + str(missing))',
@@ -454,37 +660,83 @@ export class InfrastructureStack extends cdk.Stack {
         '        if d["status"] != "PASS":',
         '            sys.exit("Staging release is not PASS")',
         '        ',
-        '        if d["bucket"] != os.environ["STAGING_ARTIFACT_BUCKET"]:',
+        '        if d["bucket"] != os.environ["STAGING_ARTIFACT_BUCKET"] or d["frontendBucket"] != os.environ["STAGING_ARTIFACT_BUCKET"]:',
         '            sys.exit("Unexpected artifact bucket")',
         '        ',
-        '        if d["branch"] != "Release":',
-        '            sys.exit("Only the Release branch can be promoted")',
+        '        branch = d["branch"]',
+        '        release_parameter = os.environ.get("RELEASE_PARAMETER_NAME", "")',
+        '        main_parameter = "/remitos/staging/releases/last-passed"',
+        '        branch_parameter_prefix = "/remitos/staging/releases/branches/"',
         '        ',
-        '        if not re.fullmatch(r"[0-9a-f]{64}", d["sha256"]):',
-        '            sys.exit("Invalid SHA-256")',
+        '        if branch == "Release":',
+        '            expected_parameter = main_parameter',
+        '        elif re.fullmatch(r"Release/v[0-9]+\\.[0-9]+", branch):',
+        '            branch_slug = branch.replace("/", "-")',
+        '            expected_parameter = branch_parameter_prefix + branch_slug + "/last-passed"',
+        '        else:',
+        '            sys.exit("Unsupported release branch: " + branch)',
         '        ',
-        '        if not re.fullmatch(r"[0-9a-f]{40}", d["gitCommit"]):',
-        '            sys.exit("Invalid commit SHA")',
+        '        if release_parameter != expected_parameter:',
+        '            sys.exit("Selected SSM parameter does not match the release branch")',
         '        ',
-        '        if not d["key"].startswith("releases/") or not re.fullmatch(r"[A-Za-z0-9/_+=.-]+", d["key"]):',
-        '            sys.exit("Invalid artifact key")',
+        '        print("Selected release branch and SSM parameter match")',
         '        ',
-        '        if not re.fullmatch(r"[A-Za-z0-9._+-]+", d["versionId"]):',
-        '            sys.exit("Invalid S3 version ID")',
+        '        for field in ["sha256", "frontendSha256"]:',
+        '            if not isinstance(d[field], str) or not re.fullmatch(r"[0-9a-f]{64}", d[field]):',
+        '                sys.exit("Invalid SHA-256: " + field)',
         '        ',
-        '        print("Staging release record validation passed")',
+        '        for field in ["gitCommit", "frontendGitCommit"]:',
+        '            if not isinstance(d[field], str) or not re.fullmatch(r"[0-9a-f]{40}", d[field]):',
+        '                sys.exit("Invalid commit SHA: " + field)',
+        '        ',
+        '        for field in ["key", "frontendKey"]:',
+        '            if not isinstance(d[field], str) or not d[field].startswith("releases/") or not re.fullmatch(r"[A-Za-z0-9/_+=.-]+", d[field]):',
+        '                sys.exit("Invalid artifact key: " + field)',
+        '        ',
+        '        for field in ["versionId", "frontendVersionId"]:',
+        '            if not isinstance(d[field], str) or not d[field].strip():',
+        '                sys.exit("Invalid or missing S3 version ID: " + field)',
+        '        ',
+        '        print("Staging backend and frontend release record validation passed")',
         '        PY',
         '      - export ARTIFACT_KEY=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'key\'])")',
         '      - export ARTIFACT_VERSION_ID=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'versionId\'])")',
         '      - export ARTIFACT_SHA256=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'sha256\'])")',
-        '      - mkdir -p /tmp/remitos-production-assembly',
+        '      - export FRONTEND_KEY=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'frontendKey\'])")',
+        '      - export FRONTEND_VERSION_ID=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'frontendVersionId\'])")',
+        '      - export FRONTEND_SHA256=$(python3 -c "import json; print(json.load(open(\'/tmp/remitos-release.json\'))[\'frontendSha256\'])")',
+        '      - mkdir -p /tmp/remitos-production-assembly /tmp/remitos-production-frontend',
         '      - aws s3api get-object --region us-east-2 --bucket "$STAGING_ARTIFACT_BUCKET" --key "$ARTIFACT_KEY" --version-id "$ARTIFACT_VERSION_ID" /tmp/remitos-cdk-assembly.zip',
+        '      - aws s3api get-object --region us-east-2 --bucket "$STAGING_ARTIFACT_BUCKET" --key "$FRONTEND_KEY" --version-id "$FRONTEND_VERSION_ID" /tmp/remitos-frontend-dist.zip',
         '      - echo "$ARTIFACT_SHA256  /tmp/remitos-cdk-assembly.zip" > /tmp/remitos-assembly.sha256',
         '      - sha256sum --check /tmp/remitos-assembly.sha256',
+        '      - echo "$FRONTEND_SHA256  /tmp/remitos-frontend-dist.zip" > /tmp/remitos-frontend.sha256',
+        '      - sha256sum --check /tmp/remitos-frontend.sha256',
         '      - unzip -q /tmp/remitos-cdk-assembly.zip -d /tmp/remitos-production-assembly',
+        '      - unzip -q /tmp/remitos-frontend-dist.zip -d /tmp/remitos-production-frontend',
         '      - test -f /tmp/remitos-production-assembly/manifest.json',
         '      - test -f /tmp/remitos-production-assembly/ProductionStack.template.json',
+        '      - test -f /tmp/remitos-production-frontend/index.html',
         '      - cdk deploy ProductionStack --app /tmp/remitos-production-assembly --require-approval never',
+        '      - aws s3 sync /tmp/remitos-production-frontend/ "s3://$PRODUCTION_UI_BUCKET/" --region us-west-2 --delete',
+        '      - INVALIDATION_ID=$(aws cloudfront create-invalidation --distribution-id "$PRODUCTION_UI_DISTRIBUTION_ID" --paths "/*" --query "Invalidation.Id" --output text)',
+        '      - aws cloudfront wait invalidation-completed --distribution-id "$PRODUCTION_UI_DISTRIBUTION_ID" --id "$INVALIDATION_ID"',
+        '      - |',
+        '        ATTEMPTS=0',
+        '        until curl --fail --silent --show-error "https://${PRODUCTION_UI_DISTRIBUTION_DOMAIN}/" -o /tmp/remitos-production-index.html; do',
+        '          ATTEMPTS=$((ATTEMPTS + 1))',
+        '          if [ "$ATTEMPTS" -ge 30 ]; then',
+        '            echo "Production frontend HTTPS smoke test failed after 30 attempts"',
+        '            exit 1',
+        '          fi',
+        '          echo "Production frontend is not ready; retrying ($ATTEMPTS/30)"',
+        '          sleep 10',
+        '        done',
+        '        if ! grep -qi "<!doctype html>" /tmp/remitos-production-index.html; then',
+        '          echo "Production frontend response does not contain the expected HTML document"',
+        '          exit 1',
+        '        fi',
+        '        echo "Production frontend HTTPS smoke test passed"',
       ].join('\n');
 
       // CodeBuild project has no GitHub source and no webhook.
@@ -494,7 +746,7 @@ export class InfrastructureStack extends cdk.Stack {
         {
           name: 'remitos-production',
           description:
-            'Deploys only the latest verified staging-passed RemitOS release',
+            'Deploys a verified staging-passed RemitOS release selected by its SSM parameter',
           serviceRole: productionRole.roleArn,
           timeoutInMinutes: 60,
           concurrentBuildLimit: 1,
@@ -509,8 +761,28 @@ export class InfrastructureStack extends cdk.Stack {
             privilegedMode: false,
             environmentVariables: [
               {
+                name: 'RELEASE_PARAMETER_NAME',
+                value: '/remitos/staging/releases/last-passed',
+                type: 'PLAINTEXT',
+              },
+              {
                 name: 'STAGING_ARTIFACT_BUCKET',
                 value: stagingBucketName,
+                type: 'PLAINTEXT',
+              },
+              {
+                name: 'PRODUCTION_UI_BUCKET',
+                value: productionUiBucket.bucketName,
+                type: 'PLAINTEXT',
+              },
+              {
+                name: 'PRODUCTION_UI_DISTRIBUTION_ID',
+                value: productionUiDistribution.distributionId,
+                type: 'PLAINTEXT',
+              },
+              {
+                name: 'PRODUCTION_UI_DISTRIBUTION_DOMAIN',
+                value: productionUiDistribution.distributionDomainName,
                 type: 'PLAINTEXT',
               },
             ],
@@ -546,7 +818,7 @@ export class InfrastructureStack extends cdk.Stack {
 
       new cdk.CfnOutput(this, 'ProductionDeploymentProjectArn', {
         value: productionProject.attrArn,
-        description: 'ARN of the production deployment CodeBuild project',
+        description: 'CodeBuild project ARN',
       });
 
       new cdk.CfnOutput(this, 'ProductionDeploymentRoleArn', {

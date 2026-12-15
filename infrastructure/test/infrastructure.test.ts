@@ -1,4 +1,3 @@
-
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { load as parseYaml } from 'js-yaml';
@@ -8,9 +7,6 @@ const ACCOUNT = '970478134604';
 
 const STAGING_BUCKET =
   'stagingstack-releaseartifactsbucket61954855-wvyd3wl61v7z';
-
-const STAGING_RELEASE_PARAMETER_ARN =
-  'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed';
 
 describe('InfrastructureStack', () => {
   test('creates a DynamoDB table with on-demand billing', () => {
@@ -73,7 +69,8 @@ describe('InfrastructureStack', () => {
 
     const template = Template.fromStack(stack);
 
-    template.resourceCountIs('AWS::S3::Bucket', 1);
+    // Staging creates the release artifact bucket and private UI bucket.
+    template.resourceCountIs('AWS::S3::Bucket', 2);
 
     template.hasResourceProperties('AWS::S3::Bucket', {
       VersioningConfiguration: {
@@ -176,6 +173,44 @@ describe('InfrastructureStack', () => {
     });
   });
 
+  test('grants the staging runner scoped CloudFront invalidation permissions', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'StagingTestStack', {
+      env: { account: ACCOUNT, region: 'us-east-2' },
+      createArtifactBucket: true,
+    });
+
+    const template = Template.fromStack(stack);
+    const policies = template.findResources('AWS::IAM::Policy');
+
+    const statements = Object.values(policies).flatMap(
+      (policy: any) =>
+        policy.Properties.PolicyDocument.Statement,
+    );
+
+    const matchingStatement = statements.find(
+      (statement: any) => {
+        const actions = Array.isArray(statement.Action)
+          ? statement.Action
+          : [statement.Action];
+
+        const resource = JSON.stringify(statement.Resource);
+
+        return (
+          statement.Effect === 'Allow' &&
+          actions.includes('cloudfront:CreateInvalidation') &&
+          actions.includes('cloudfront:GetInvalidation') &&
+          resource.includes('distribution/') &&
+          resource.includes('StagingUiDistribution') &&
+          !resource.includes('*')
+        );
+      },
+    );
+
+    expect(matchingStatement).toBeDefined();
+  });
+
   test('does not create staging resources in production when staging is disabled', () => {
     const app = new cdk.App();
 
@@ -244,7 +279,48 @@ describe('InfrastructureStack', () => {
     });
   });
 
-  test('production role can read only the approved staging release parameter', () => {
+  // Verify that production can invalidate only its own CloudFront distribution.
+  test('grants the production role scoped CloudFront invalidation permissions', () => {
+    const app = new cdk.App();
+
+    const stack = new InfrastructureStack(app, 'ProductionTestStack', {
+      env: { account: ACCOUNT, region: 'us-west-2' },
+      enableProductionDeployment: true,
+      stagingArtifactBucketName: STAGING_BUCKET,
+    });
+
+    const template = Template.fromStack(stack);
+    const policies = template.findResources('AWS::IAM::Policy');
+
+    const statements = Object.values(policies).flatMap(
+      (policy: any) =>
+        policy.Properties.PolicyDocument.Statement,
+    );
+
+    const matchingStatement = statements.find(
+      (statement: any) => {
+        const actions = Array.isArray(statement.Action)
+          ? statement.Action
+          : [statement.Action];
+
+        const resource = JSON.stringify(statement.Resource);
+
+        return (
+          statement.Effect === 'Allow' &&
+          actions.includes('cloudfront:CreateInvalidation') &&
+          actions.includes('cloudfront:GetInvalidation') &&
+          resource.includes('distribution/') &&
+          resource.includes('ProductionUiDistribution') &&
+          !resource.includes('*') &&
+          resource.includes(ACCOUNT)
+        );
+      },
+    );
+
+    expect(matchingStatement).toBeDefined();
+  });
+
+  test('production role can read only approved staging release parameters', () => {
     const app = new cdk.App();
 
     const stack = new InfrastructureStack(app, 'ProductionTestStack', {
@@ -262,12 +338,27 @@ describe('InfrastructureStack', () => {
         policy.Properties.PolicyDocument.Statement,
     );
 
-    const matchingStatement = statements.find(
-      (statement: any) =>
+    const expectedParameterArns = [
+      'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed',
+      'arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/branches/Release-*/last-passed',
+    ];
+
+    const matchingStatement = statements.find((statement: any) => {
+      const resources = Array.isArray(statement.Resource)
+        ? statement.Resource
+        : [statement.Resource];
+
+      const actions = Array.isArray(statement.Action)
+        ? statement.Action
+        : [statement.Action];
+
+      return (
         statement.Effect === 'Allow' &&
-        statement.Action === 'ssm:GetParameter' &&
-        statement.Resource === STAGING_RELEASE_PARAMETER_ARN,
-    );
+        actions.includes('ssm:GetParameter') &&
+        resources.length === expectedParameterArns.length &&
+        expectedParameterArns.every((arn) => resources.includes(arn))
+      );
+    });
 
     expect(matchingStatement).toBeDefined();
   });
@@ -372,7 +463,7 @@ describe('InfrastructureStack', () => {
 
     expect(commands).toContain('aws ssm get-parameter');
     expect(commands).toContain(
-      'Staging release record validation passed',
+      'Staging backend and frontend release record validation passed',
     );
     expect(commands).toContain('s3api get-object');
     expect(commands).toContain('--version-id');

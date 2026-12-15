@@ -23,24 +23,55 @@ jobs:
       - codebuild-remitos-staging-${{ github.run_id }}-${{ github.run_attempt }}
 
     steps:
-      - name: Checkout repository
+      # ------------------------------------------------------------
+      # 1. Checkout backend repository
+      # ------------------------------------------------------------
+      - name: Checkout backend repository
         uses: actions/checkout@v4
 
+      # ------------------------------------------------------------
+      # 2. Verify release branch
+      # ------------------------------------------------------------
       - name: Verify release branch
         shell: bash
         run: |
           set -euo pipefail
 
-          case "$GITHUB_REF_NAME" in
-            Release|Release/v*)
-              echo "Approved release branch: $GITHUB_REF_NAME"
-              ;;
-            *)
-              echo "ERROR: Staging releases are allowed only from Release or Release/v* branches."
-              exit 1
-              ;;
-          esac
+          if [[ "$GITHUB_REF_NAME" == "Release" ]] ||
+             [[ "$GITHUB_REF_NAME" =~ ^Release/v[0-9]+\.[0-9]+$ ]]; then
+            echo "Approved release branch: $GITHUB_REF_NAME"
+          else
+            echo "ERROR: Staging releases are allowed only from Release or Release/vX.Y branches (for example, Release/v1.2)."
+            exit 1
+          fi
 
+      # ------------------------------------------------------------
+      # 3. Clone frontend repository
+      # ------------------------------------------------------------
+      - name: Checkout frontend repository
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FRONTEND_DIR="$RUNNER_TEMP/serverless-ui"
+
+          git clone \
+            --branch Release \
+            --depth 1 \
+            https://github.com/sirfrajendra/serverless-ui.git \
+            "$FRONTEND_DIR"
+
+          FRONTEND_COMMIT="$(git -C "$FRONTEND_DIR" rev-parse HEAD)"
+
+          echo "FRONTEND_DIR=$FRONTEND_DIR" >> "$GITHUB_ENV"
+          echo "FRONTEND_COMMIT=$FRONTEND_COMMIT" >> "$GITHUB_ENV"
+
+          echo "Frontend repository cloned successfully."
+          echo "Frontend commit: $FRONTEND_COMMIT"
+
+      # ------------------------------------------------------------
+      # 4. Set up Node.js
+      # ------------------------------------------------------------
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -50,6 +81,9 @@ jobs:
             package-lock.json
             infrastructure/package-lock.json
 
+      # ------------------------------------------------------------
+      # 5. Install backend dependencies
+      # ------------------------------------------------------------
       - name: Install root dependencies
         run: npm ci
 
@@ -57,6 +91,9 @@ jobs:
         working-directory: infrastructure
         run: npm ci
 
+      # ------------------------------------------------------------
+      # 6. Build and test backend infrastructure
+      # ------------------------------------------------------------
       - name: Build infrastructure
         working-directory: infrastructure
         run: npm run build
@@ -65,6 +102,39 @@ jobs:
         working-directory: infrastructure
         run: npm test -- --runInBand
 
+      # ------------------------------------------------------------
+      # 7. Build and test frontend
+      # ------------------------------------------------------------
+      - name: Install frontend dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$FRONTEND_DIR"
+          npm ci
+
+      - name: Lint frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$FRONTEND_DIR"
+          npm run lint
+
+      - name: Build frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$FRONTEND_DIR"
+
+          npm run build
+
+          test -f dist/index.html
+
+          echo "Frontend build completed successfully."
+          echo "Frontend commit: $FRONTEND_COMMIT"
+
+      # ------------------------------------------------------------
+      # 8. Synthesize all CDK stacks
+      # ------------------------------------------------------------
       - name: Synthesize all CDK stacks
         working-directory: infrastructure
         run: |
@@ -77,6 +147,10 @@ jobs:
 
           echo "Both staging and production templates are present."
 
+      # ------------------------------------------------------------
+      # 9. Deploy staging infrastructure
+      # 10. Retrieve outputs and run GraphQL smoke test
+      # ------------------------------------------------------------
       - name: Deploy staging and run GraphQL smoke test
         id: staging
         working-directory: infrastructure
@@ -84,49 +158,63 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Deploy the exact assembly synthesized in the previous step.
           npx cdk deploy StagingStack \
             --app cdk.out \
             --require-approval never
 
-          # Read outputs from StagingStack.
-          GRAPHQL_API_URL="$(aws cloudformation describe-stacks \
+          # Retrieve CloudFormation outputs.
+          STACK_OUTPUTS="$(aws cloudformation describe-stacks \
             --stack-name StagingStack \
             --region us-east-2 \
-            --query "Stacks[0].Outputs[?OutputKey=='GraphQLApiUrl'].OutputValue | [0]" \
-            --output text)"
+            --query 'Stacks[0].Outputs' \
+            --output json)"
 
-          GRAPHQL_API_KEY="$(aws cloudformation describe-stacks \
-            --stack-name StagingStack \
-            --region us-east-2 \
-            --query "Stacks[0].Outputs[?OutputKey=='GraphQLApiKey'].OutputValue | [0]" \
-            --output text)"
+          get_output() {
+            local key="$1"
 
-          ARTIFACT_BUCKET="$(aws cloudformation describe-stacks \
-            --stack-name StagingStack \
-            --region us-east-2 \
-            --query "Stacks[0].Outputs[?OutputKey=='ReleaseArtifactsBucketName'].OutputValue | [0]" \
-            --output text)"
+            printf '%s' "$STACK_OUTPUTS" | python3 -c '
+          import json
+          import sys
 
-          # Never print the API key in workflow logs.
-          if [[ -z "$GRAPHQL_API_URL" || "$GRAPHQL_API_URL" == "None" ]]; then
-            echo "ERROR: Could not retrieve GraphQL API URL."
-            exit 1
-          fi
+          key = sys.argv[1]
+          outputs = json.load(sys.stdin)
 
-          if [[ -z "$GRAPHQL_API_KEY" || "$GRAPHQL_API_KEY" == "None" ]]; then
-            echo "ERROR: Could not retrieve GraphQL API key."
-            exit 1
-          fi
+          matches = [
+              item["OutputValue"]
+              for item in outputs
+              if item["OutputKey"] == key
+          ]
 
-          if [[ -z "$ARTIFACT_BUCKET" || "$ARTIFACT_BUCKET" == "None" ]]; then
-            echo "ERROR: Could not retrieve release artifact bucket."
-            exit 1
-          fi
+          print(matches[0] if matches else "")
+          ' "$key"
+          }
 
+          GRAPHQL_API_URL="$(get_output GraphQLApiUrl)"
+          GRAPHQL_API_KEY="$(get_output GraphQLApiKey)"
+          ARTIFACT_BUCKET="$(get_output ReleaseArtifactsBucketName)"
+          STAGING_UI_BUCKET="$(get_output StagingUiBucketName)"
+          STAGING_UI_DISTRIBUTION_ID="$(get_output StagingUiDistributionId)"
+          STAGING_UI_DISTRIBUTION_DOMAIN="$(get_output StagingUiDistributionDomainName)"
+
+          # Validate required outputs.
+          for variable in \
+            GRAPHQL_API_URL \
+            GRAPHQL_API_KEY \
+            ARTIFACT_BUCKET \
+            STAGING_UI_BUCKET \
+            STAGING_UI_DISTRIBUTION_ID \
+            STAGING_UI_DISTRIBUTION_DOMAIN
+          do
+            if [[ -z "${!variable}" || "${!variable}" == "None" ]]; then
+              echo "ERROR: Missing CloudFormation output: $variable"
+              exit 1
+            fi
+          done
+
+          # Mask API key. Never print it in workflow logs.
           echo "::add-mask::$GRAPHQL_API_KEY"
 
-          # Read-only smoke test: listTasks does not create or modify data.
+          # Read-only GraphQL smoke test.
           GRAPHQL_API_URL="$GRAPHQL_API_URL" \
           GRAPHQL_API_KEY="$GRAPHQL_API_KEY" \
           node --input-type=module <<'NODE'
@@ -180,21 +268,133 @@ jobs:
           console.log(`Tasks returned: ${result.data.listTasks.length}`);
           NODE
 
-          echo "artifact_bucket=$ARTIFACT_BUCKET" >> "$GITHUB_OUTPUT"
+          # Export outputs for later workflow steps.
+          {
+            echo "ARTIFACT_BUCKET=$ARTIFACT_BUCKET"
+            echo "STAGING_UI_BUCKET=$STAGING_UI_BUCKET"
+            echo "STAGING_UI_DISTRIBUTION_ID=$STAGING_UI_DISTRIBUTION_ID"
+            echo "STAGING_UI_DISTRIBUTION_DOMAIN=$STAGING_UI_DISTRIBUTION_DOMAIN"
+          } >> "$GITHUB_ENV"
 
-      - name: Package and upload staging-passed CDK assembly
-        id: artifact
+          echo "Staging infrastructure and GraphQL smoke test passed."
+
+      # ------------------------------------------------------------
+      # 11. Deploy frontend to private S3 bucket
+      # ------------------------------------------------------------
+      - name: Deploy frontend to staging S3
         shell: bash
-        env:
-          ARTIFACT_BUCKET: ${{ steps.staging.outputs.artifact_bucket }}
+        run: |
+          set -euo pipefail
+
+          DIST_DIR="$FRONTEND_DIR/dist"
+
+          test -f "$DIST_DIR/index.html"
+
+          # Upload frontend assets with a short cache lifetime.
+          # index.html is uploaded separately with no-cache.
+          aws s3 sync \
+            "$DIST_DIR/" \
+            "s3://$STAGING_UI_BUCKET/" \
+            --region us-east-2 \
+            --delete \
+            --exclude "index.html" \
+            --cache-control "public,max-age=300"
+
+          # Ensure the SPA entry point is revalidated.
+          aws s3 cp \
+            "$DIST_DIR/index.html" \
+            "s3://$STAGING_UI_BUCKET/index.html" \
+            --region us-east-2 \
+            --content-type "text/html; charset=utf-8" \
+            --cache-control "no-cache,no-store,must-revalidate"
+
+          echo "Frontend uploaded to the private staging UI bucket."
+
+      # ------------------------------------------------------------
+      # 12. Invalidate staging CloudFront distribution
+      # ------------------------------------------------------------
+      - name: Invalidate staging CloudFront distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          INVALIDATION_ID="$(aws cloudfront create-invalidation \
+            --distribution-id "$STAGING_UI_DISTRIBUTION_ID" \
+            --paths "/*" \
+            --query 'Invalidation.Id' \
+            --output text)"
+
+          if [[ -z "$INVALIDATION_ID" || "$INVALIDATION_ID" == "None" ]]; then
+            echo "ERROR: CloudFront invalidation was not created."
+            exit 1
+          fi
+
+          echo "CloudFront invalidation created: $INVALIDATION_ID"
+
+          # Wait until CloudFront confirms invalidation completion.
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "$STAGING_UI_DISTRIBUTION_ID" \
+            --id "$INVALIDATION_ID"
+
+          echo "CloudFront invalidation completed successfully."
+
+      # ------------------------------------------------------------
+      # 13. Test frontend through CloudFront
+      # ------------------------------------------------------------
+      - name: Run frontend CloudFront smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FRONTEND_URL="https://$STAGING_UI_DISTRIBUTION_DOMAIN/"
+          RESPONSE_FILE="$RUNNER_TEMP/staging-ui-response.html"
+
+          echo "Testing frontend: $FRONTEND_URL"
+
+          SUCCESS=false
+
+          for attempt in $(seq 1 30); do
+            if curl \
+              --fail \
+              --silent \
+              --show-error \
+              --location \
+              --max-time 20 \
+              "$FRONTEND_URL" \
+              --output "$RESPONSE_FILE"; then
+
+              if grep -qi '<!doctype html' "$RESPONSE_FILE"; then
+                SUCCESS=true
+                break
+              fi
+            fi
+
+            echo "Frontend not ready yet. Attempt $attempt of 30."
+            sleep 10
+          done
+
+          if [[ "$SUCCESS" != "true" ]]; then
+            echo "ERROR: Frontend CloudFront smoke test failed."
+            exit 1
+          fi
+
+          echo "Frontend CloudFront smoke test passed."
+          echo "URL: $FRONTEND_URL"
+
+      # ------------------------------------------------------------
+      # 14. Package and upload exact backend CDK assembly
+      # ------------------------------------------------------------
+      - name: Package and upload backend release artifact
+        id: backend_artifact
+        shell: bash
         run: |
           set -euo pipefail
 
           ARCHIVE="$RUNNER_TEMP/cdk-assembly-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.zip"
 
-          # Package the exact assembly that was deployed to staging.
           python3 - "$ARCHIVE" <<'PY'
           import json
+          import os
           import sys
           import zipfile
           from datetime import datetime, timezone
@@ -206,16 +406,19 @@ jobs:
           if not assembly_dir.is_dir():
               raise SystemExit("ERROR: CDK assembly directory is missing.")
 
-          files = sorted(path for path in assembly_dir.rglob("*") if path.is_file())
+          files = sorted(
+              path for path in assembly_dir.rglob("*")
+              if path.is_file()
+          )
 
           if not files:
               raise SystemExit("ERROR: CDK assembly is empty.")
 
           metadata = {
-              "gitCommit": __import__("os").environ["GITHUB_SHA"],
-              "branch": __import__("os").environ["GITHUB_REF_NAME"],
-              "workflowRunId": __import__("os").environ["GITHUB_RUN_ID"],
-              "workflowRunAttempt": __import__("os").environ["GITHUB_RUN_ATTEMPT"],
+              "gitCommit": os.environ["GITHUB_SHA"],
+              "branch": os.environ["GITHUB_REF_NAME"],
+              "workflowRunId": os.environ["GITHUB_RUN_ID"],
+              "workflowRunAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
               "createdAt": datetime.now(timezone.utc).isoformat(),
               "includedStacks": ["StagingStack", "ProductionStack"],
           }
@@ -236,16 +439,13 @@ jobs:
                   json.dumps(metadata, indent=2),
               )
 
-          print(f"Created CDK assembly archive: {archive_path}")
+          print(f"Created backend artifact: {archive_path}")
           print(f"Included {len(files)} assembly files.")
           PY
 
-          # Calculate SHA-256 of the completed archive.
           SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
 
           S3_KEY="releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/cdk-assembly.zip"
-
-          echo "Uploading staging-passed artifact to S3..."
 
           VERSION_ID="$(aws s3api put-object \
             --region us-east-2 \
@@ -257,44 +457,153 @@ jobs:
             --output text)"
 
           if [[ -z "$VERSION_ID" || "$VERSION_ID" == "None" ]]; then
-            echo "ERROR: S3 did not return an object version ID."
+            echo "ERROR: Backend artifact upload returned no version ID."
             exit 1
           fi
 
-          echo "S3 upload completed."
-          echo "Artifact SHA-256: $SHA256"
-          echo "Artifact version ID received."
+          echo "BACKEND_ARTIFACT_KEY=$S3_KEY" >> "$GITHUB_ENV"
+          echo "BACKEND_ARTIFACT_VERSION_ID=$VERSION_ID" >> "$GITHUB_ENV"
+          echo "BACKEND_ARTIFACT_SHA256=$SHA256" >> "$GITHUB_ENV"
 
-          # Prepare the staging-passed record.
-          export ARTIFACT_BUCKET
-          export S3_KEY
-          export VERSION_ID
-          export SHA256
+          echo "Backend artifact uploaded successfully."
+          echo "Backend artifact SHA-256: $SHA256"
+
+      # ------------------------------------------------------------
+      # 15. Package and upload exact frontend artifact
+      # ------------------------------------------------------------
+      - name: Package and upload frontend release artifact
+        id: frontend_artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARCHIVE="$RUNNER_TEMP/frontend-dist-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.zip"
+
+          python3 - "$ARCHIVE" <<'PY'
+          import os
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          archive_path = Path(sys.argv[1])
+          dist_dir = Path(os.environ["FRONTEND_DIR"]) / "dist"
+
+          if not (dist_dir / "index.html").is_file():
+              raise SystemExit("ERROR: Frontend index.html is missing.")
+
+          files = sorted(
+              path for path in dist_dir.rglob("*")
+              if path.is_file()
+          )
+
+          if not files:
+              raise SystemExit("ERROR: Frontend dist directory is empty.")
+
+          with zipfile.ZipFile(
+              archive_path,
+              mode="w",
+              compression=zipfile.ZIP_DEFLATED,
+          ) as archive:
+              for file_path in files:
+                  archive.write(
+                      file_path,
+                      file_path.relative_to(dist_dir).as_posix(),
+                  )
+
+          print(f"Created frontend artifact: {archive_path}")
+          print(f"Included {len(files)} frontend files.")
+          PY
+
+          SHA256="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+
+          S3_KEY="releases/${GITHUB_SHA}/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/frontend-dist.zip"
+
+          VERSION_ID="$(aws s3api put-object \
+            --region us-east-2 \
+            --bucket "$ARTIFACT_BUCKET" \
+            --key "$S3_KEY" \
+            --body "$ARCHIVE" \
+            --checksum-algorithm SHA256 \
+            --query 'VersionId' \
+            --output text)"
+
+          if [[ -z "$VERSION_ID" || "$VERSION_ID" == "None" ]]; then
+            echo "ERROR: Frontend artifact upload returned no version ID."
+            exit 1
+          fi
+
+          echo "FRONTEND_ARTIFACT_KEY=$S3_KEY" >> "$GITHUB_ENV"
+          echo "FRONTEND_ARTIFACT_VERSION_ID=$VERSION_ID" >> "$GITHUB_ENV"
+          echo "FRONTEND_ARTIFACT_SHA256=$SHA256" >> "$GITHUB_ENV"
+
+          echo "FRONTEND_GIT_COMMIT=$FRONTEND_COMMIT" >> "$GITHUB_ENV"
+
+          echo "Frontend artifact uploaded successfully."
+          echo "Frontend artifact SHA-256: $SHA256"
+
+      # ------------------------------------------------------------
+      # 16. Update staging-passed SSM record
+      # ------------------------------------------------------------
+      - name: Record staging-passed release in SSM
+        id: release_record
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Both artifacts and both smoke tests must have succeeded.
+          for variable in \
+            ARTIFACT_BUCKET \
+            BACKEND_ARTIFACT_KEY \
+            BACKEND_ARTIFACT_VERSION_ID \
+            BACKEND_ARTIFACT_SHA256 \
+            FRONTEND_ARTIFACT_KEY \
+            FRONTEND_ARTIFACT_VERSION_ID \
+            FRONTEND_ARTIFACT_SHA256 \
+            FRONTEND_GIT_COMMIT
+          do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "ERROR: Missing required release value: $variable"
+              exit 1
+            fi
+          done
 
           PARAM_VALUE="$(python3 <<'PY'
           import json
           import os
+          import re
           from datetime import datetime, timezone
 
           record = {
               "status": "PASS",
               "bucket": os.environ["ARTIFACT_BUCKET"],
-              "key": os.environ["S3_KEY"],
-              "versionId": os.environ["VERSION_ID"],
-              "sha256": os.environ["SHA256"],
+              "key": os.environ["BACKEND_ARTIFACT_KEY"],
+              "versionId": os.environ["BACKEND_ARTIFACT_VERSION_ID"],
+              "sha256": os.environ["BACKEND_ARTIFACT_SHA256"],
               "gitCommit": os.environ["GITHUB_SHA"],
+              "frontendBucket": os.environ["ARTIFACT_BUCKET"],
+              "frontendKey": os.environ["FRONTEND_ARTIFACT_KEY"],
+              "frontendVersionId": os.environ["FRONTEND_ARTIFACT_VERSION_ID"],
+              "frontendSha256": os.environ["FRONTEND_ARTIFACT_SHA256"],
+              "frontendGitCommit": os.environ["FRONTEND_GIT_COMMIT"],
               "branch": os.environ["GITHUB_REF_NAME"],
               "workflowRunId": os.environ["GITHUB_RUN_ID"],
               "workflowRunAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
               "passedAt": datetime.now(timezone.utc).isoformat(),
           }
 
+          for field in ["sha256", "frontendSha256"]:
+              if not re.fullmatch(r"[0-9a-f]{64}", record[field]):
+                  raise SystemExit(f"Invalid SHA-256: {field}")
+
+          for field in ["gitCommit", "frontendGitCommit"]:
+              if not re.fullmatch(r"[0-9a-f]{40}", record[field]):
+                  raise SystemExit(f"Invalid commit SHA: {field}")
+
           print(json.dumps(record, separators=(",", ":")))
           PY
           )"
 
-          # Select the appropriate staging-passed record.
-          # Only Release updates the default production promotion pointer.
+          # Only the main Release branch updates the production pointer.
           if [[ "$GITHUB_REF_NAME" == "Release" ]]; then
             PARAMETER_NAME="/remitos/staging/releases/last-passed"
           else
@@ -302,8 +611,6 @@ jobs:
             PARAMETER_NAME="/remitos/staging/releases/branches/${BRANCH_SLUG}/last-passed"
           fi
 
-          # Update the selected record only after deployment,
-          # smoke testing and artifact upload have succeeded.
           aws ssm put-parameter \
             --region us-east-2 \
             --name "$PARAMETER_NAME" \
@@ -311,18 +618,23 @@ jobs:
             --overwrite \
             --value "$PARAM_VALUE"
 
-          echo "Staging-passed SSM record updated: $PARAMETER_NAME"
+          echo "Staging-passed release record updated."
+          echo "Parameter: $PARAMETER_NAME"
 
-          echo "artifact_key=$S3_KEY" >> "$GITHUB_OUTPUT"
-          echo "artifact_version_id=$VERSION_ID" >> "$GITHUB_OUTPUT"
-          echo "artifact_sha256=$SHA256" >> "$GITHUB_OUTPUT"
           echo "parameter_name=$PARAMETER_NAME" >> "$GITHUB_OUTPUT"
 
+      # ------------------------------------------------------------
+      # 17. Confirm completed staging release
+      # ------------------------------------------------------------
       - name: Confirm staging release completed
         shell: bash
         run: |
+          set -euo pipefail
+
           echo "Staging release completed successfully."
-          echo "Commit: $GITHUB_SHA"
+          echo "Backend commit: $GITHUB_SHA"
+          echo "Frontend commit: $FRONTEND_GIT_COMMIT"
           echo "Branch: $GITHUB_REF_NAME"
-          echo "Artifact key: ${{ steps.artifact.outputs.artifact_key }}"
-          echo "Artifact SHA-256: ${{ steps.artifact.outputs.artifact_sha256 }}"
+          echo "Backend artifact: $BACKEND_ARTIFACT_KEY"
+          echo "Frontend artifact: $FRONTEND_ARTIFACT_KEY"
+          echo "SSM parameter: ${{ steps.release_record.outputs.parameter_name }}"
