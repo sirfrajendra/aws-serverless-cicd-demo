@@ -1,0 +1,51 @@
+{
+  "version": "55.0.0",
+  "files": {
+    "e2c634daba89881d96a41cc21893d6d5e70377ed75b4f4cd829f4ed869372300": {
+      "displayName": "TasksHandler/Code",
+      "source": {
+        "path": "asset.e2c634daba89881d96a41cc21893d6d5e70377ed75b4f4cd829f4ed869372300",
+        "packaging": "zip"
+      },
+      "destinations": {
+        "970478134604-us-west-2-83fac5e4": {
+          "bucketName": "cdk-hnb659fds-assets-970478134604-us-west-2",
+          "objectKey": "e2c634daba89881d96a41cc21893d6d5e70377ed75b4f4cd829f4ed869372300.zip",
+          "region": "us-west-2",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-west-2"
+        }
+      }
+    },
+    "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d": {
+      "displayName": "ProductionStack/Custom::S3AutoDeleteObjectsCustomResourceProvider Code",
+      "source": {
+        "path": "asset.6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d",
+        "packaging": "zip"
+      },
+      "destinations": {
+        "970478134604-us-west-2-3bc0a9d4": {
+          "bucketName": "cdk-hnb659fds-assets-970478134604-us-west-2",
+          "objectKey": "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d.zip",
+          "region": "us-west-2",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-west-2"
+        }
+      }
+    },
+    "d24ad794d1ba42d812cda17659e083e8be35e6f5a2a34a1d64dc2c433474904e": {
+      "displayName": "ProductionStack Template",
+      "source": {
+        "path": "ProductionStack.template.json",
+        "packaging": "file"
+      },
+      "destinations": {
+        "970478134604-us-west-2-990b80fb": {
+          "bucketName": "cdk-hnb659fds-assets-970478134604-us-west-2",
+          "objectKey": "d24ad794d1ba42d812cda17659e083e8be35e6f5a2a34a1d64dc2c433474904e.json",
+          "region": "us-west-2",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-west-2"
+        }
+      }
+    }
+  },
+  "dockerImages": {}
+}

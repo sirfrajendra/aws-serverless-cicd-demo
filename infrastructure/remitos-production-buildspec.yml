@@ -1,0 +1,104 @@
+version: 0.2
+phases:
+  install:
+    commands:
+      - npm install --global aws-cdk@2.1149.0
+  build:
+    commands:
+      - test -n "$RELEASE_PARAMETER_NAME"
+      - aws ssm get-parameter --region us-east-2 --name "$RELEASE_PARAMETER_NAME" --query Parameter.Value --output text > /tmp/remitos-release.json
+      - |
+        python3 - <<'PY'
+        import json
+        import os
+        import re
+        import sys
+        
+        with open("/tmp/remitos-release.json", encoding="utf-8") as f:
+            d = json.load(f)
+        
+        required = ["status", "bucket", "key", "versionId", "sha256", "gitCommit", "branch", "frontendBucket", "frontendKey", "frontendVersionId", "frontendSha256", "frontendGitCommit"]
+        missing = [k for k in required if not d.get(k)]
+        if missing:
+            sys.exit("Missing release fields: " + str(missing))
+        
+        if d["status"] != "PASS":
+            sys.exit("Staging release is not PASS")
+        
+        if d["bucket"] != os.environ["STAGING_ARTIFACT_BUCKET"] or d["frontendBucket"] != os.environ["STAGING_ARTIFACT_BUCKET"]:
+            sys.exit("Unexpected artifact bucket")
+        
+        branch = d["branch"]
+        release_parameter = os.environ.get("RELEASE_PARAMETER_NAME", "")
+        main_parameter = "/remitos/staging/releases/last-passed"
+        branch_parameter_prefix = "/remitos/staging/releases/branches/"
+        
+        if branch == "Release":
+            expected_parameter = main_parameter
+        elif re.fullmatch(r"Release/v[0-9]+\.[0-9]+", branch):
+            branch_slug = branch.replace("/", "-")
+            expected_parameter = branch_parameter_prefix + branch_slug + "/last-passed"
+        else:
+            sys.exit("Unsupported release branch: " + branch)
+        
+        if release_parameter != expected_parameter:
+            sys.exit("Selected SSM parameter does not match the release branch")
+        
+        print("Selected release branch and SSM parameter match")
+        
+        for field in ["sha256", "frontendSha256"]:
+            if not isinstance(d[field], str) or not re.fullmatch(r"[0-9a-f]{64}", d[field]):
+                sys.exit("Invalid SHA-256: " + field)
+        
+        for field in ["gitCommit", "frontendGitCommit"]:
+            if not isinstance(d[field], str) or not re.fullmatch(r"[0-9a-f]{40}", d[field]):
+                sys.exit("Invalid commit SHA: " + field)
+        
+        for field in ["key", "frontendKey"]:
+            if not isinstance(d[field], str) or not d[field].startswith("releases/") or not re.fullmatch(r"[A-Za-z0-9/_+=.-]+", d[field]):
+                sys.exit("Invalid artifact key: " + field)
+        
+        for field in ["versionId", "frontendVersionId"]:
+            if not isinstance(d[field], str) or not d[field].strip():
+                sys.exit("Invalid or missing S3 version ID: " + field)
+        
+        print("Staging backend and frontend release record validation passed")
+        PY
+      - export ARTIFACT_KEY=$(python3 -c "import json; print(json.load(open('/tmp/remitos-release.json'))['key'])")
+      - export ARTIFACT_VERSION_ID=$(python3 -c "import json; print(json.load(open('/tmp/remitos-release.json'))['versionId'])")
+      - export ARTIFACT_SHA256=$(python3 -c "import json; print(json.load(open('/tmp/remitos-release.json'))['sha256'])")
+      - export FRONTEND_KEY=$(python3 -c "import json; print(json.load(open('/tmp/remitos-release.json'))['frontendKey'])")
+      - export FRONTEND_VERSION_ID=$(python3 -c "import json; print(json.load(open('/tmp/remitos-release.json'))['frontendVersionId'])")
+      - export FRONTEND_SHA256=$(python3 -c "import json; print(json.load(open('/tmp/remitos-release.json'))['frontendSha256'])")
+      - mkdir -p /tmp/remitos-production-assembly /tmp/remitos-production-frontend
+      - aws s3api get-object --region us-east-2 --bucket "$STAGING_ARTIFACT_BUCKET" --key "$ARTIFACT_KEY" --version-id "$ARTIFACT_VERSION_ID" /tmp/remitos-cdk-assembly.zip
+      - aws s3api get-object --region us-east-2 --bucket "$STAGING_ARTIFACT_BUCKET" --key "$FRONTEND_KEY" --version-id "$FRONTEND_VERSION_ID" /tmp/remitos-frontend-dist.zip
+      - echo "$ARTIFACT_SHA256  /tmp/remitos-cdk-assembly.zip" > /tmp/remitos-assembly.sha256
+      - sha256sum --check /tmp/remitos-assembly.sha256
+      - echo "$FRONTEND_SHA256  /tmp/remitos-frontend-dist.zip" > /tmp/remitos-frontend.sha256
+      - sha256sum --check /tmp/remitos-frontend.sha256
+      - unzip -q /tmp/remitos-cdk-assembly.zip -d /tmp/remitos-production-assembly
+      - unzip -q /tmp/remitos-frontend-dist.zip -d /tmp/remitos-production-frontend
+      - test -f /tmp/remitos-production-assembly/manifest.json
+      - test -f /tmp/remitos-production-assembly/ProductionStack.template.json
+      - test -f /tmp/remitos-production-frontend/index.html
+      - cdk deploy ProductionStack --app /tmp/remitos-production-assembly --require-approval never
+      - aws s3 sync /tmp/remitos-production-frontend/ "s3://$PRODUCTION_UI_BUCKET/" --region us-west-2 --delete
+      - INVALIDATION_ID=$(aws cloudfront create-invalidation --distribution-id "$PRODUCTION_UI_DISTRIBUTION_ID" --paths "/*" --query "Invalidation.Id" --output text)
+      - aws cloudfront wait invalidation-completed --distribution-id "$PRODUCTION_UI_DISTRIBUTION_ID" --id "$INVALIDATION_ID"
+      - |
+        ATTEMPTS=0
+        until curl --fail --silent --show-error "https://${PRODUCTION_UI_DISTRIBUTION_DOMAIN}/" -o /tmp/remitos-production-index.html; do
+          ATTEMPTS=$((ATTEMPTS + 1))
+          if [ "$ATTEMPTS" -ge 30 ]; then
+            echo "Production frontend HTTPS smoke test failed after 30 attempts"
+            exit 1
+          fi
+          echo "Production frontend is not ready; retrying ($ATTEMPTS/30)"
+          sleep 10
+        done
+        if ! grep -qi "<!doctype html>" /tmp/remitos-production-index.html; then
+          echo "Production frontend response does not contain the expected HTML document"
+          exit 1
+        fi
+        echo "Production frontend HTTPS smoke test passed"

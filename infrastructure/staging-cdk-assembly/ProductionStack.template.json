@@ -1,0 +1,1087 @@
+{
+ "Resources": {
+  "TasksTable88911DC5": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "id",
+      "KeyType": "HASH"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksTable/Resource"
+   }
+  },
+  "TasksHandlerLogGroup91C6A07F": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "RetentionInDays": 14
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksHandlerLogGroup/Resource"
+   }
+  },
+  "TasksHandlerServiceRoleD6BB8165": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksHandler/ServiceRole/Resource"
+   }
+  },
+  "TasksHandlerServiceRoleDefaultPolicy5D82404B": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable",
+        "dynamodb:GetItem",
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:UpdateItem"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "TasksTable88911DC5",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "TasksHandlerServiceRoleDefaultPolicy5D82404B",
+    "Roles": [
+     {
+      "Ref": "TasksHandlerServiceRoleD6BB8165"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksHandler/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "TasksHandler3C67BD4C": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-970478134604-us-west-2",
+     "S3Key": "e2c634daba89881d96a41cc21893d6d5e70377ed75b4f4cd829f4ed869372300.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE_NAME": {
+       "Ref": "TasksTable88911DC5"
+      }
+     }
+    },
+    "Handler": "index.handler",
+    "LoggingConfig": {
+     "LogGroup": {
+      "Ref": "TasksHandlerLogGroup91C6A07F"
+     }
+    },
+    "Role": {
+     "Fn::GetAtt": [
+      "TasksHandlerServiceRoleD6BB8165",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs22.x"
+   },
+   "DependsOn": [
+    "TasksHandlerServiceRoleDefaultPolicy5D82404B",
+    "TasksHandlerServiceRoleD6BB8165"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksHandler/Resource",
+    "aws:asset:path": "asset.e2c634daba89881d96a41cc21893d6d5e70377ed75b4f4cd829f4ed869372300",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "TasksApi2C54C787": {
+   "Type": "AWS::AppSync::GraphQLApi",
+   "Properties": {
+    "AuthenticationType": "API_KEY",
+    "Name": "ProductionStack-tasks-api",
+    "XrayEnabled": true
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Resource"
+   }
+  },
+  "TasksApiSchemaCBF534F3": {
+   "Type": "AWS::AppSync::GraphQLSchema",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "Definition": "enum TaskStatus {\n  OPEN\n  IN_PROGRESS\n  DONE\n}\n\ntype Task {\n  id: ID!\n  title: String!\n  description: String\n  status: TaskStatus!\n  createdAt: AWSDateTime!\n  updatedAt: AWSDateTime!\n}\n\ninput CreateTaskInput {\n  title: String!\n  description: String\n}\n\ninput UpdateTaskInput {\n  id: ID!\n  title: String\n  description: String\n  status: TaskStatus\n}\n\ntype Query {\n  getTask(id: ID!): Task\n  listTasks: [Task!]!\n}\n\ntype Mutation {\n  createTask(input: CreateTaskInput!): Task!\n  updateTask(input: UpdateTaskInput!): Task\n  deleteTask(id: ID!): Task\n}\n\nschema {\n  query: Query\n  mutation: Mutation\n}"
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Schema"
+   }
+  },
+  "TasksApiDefaultApiKeyF81D4022": {
+   "Type": "AWS::AppSync::ApiKey",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    }
+   },
+   "DependsOn": [
+    "TasksApiSchemaCBF534F3"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/DefaultApiKey"
+   }
+  },
+  "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "appsync.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/TasksLambdaDataSource/ServiceRole/Resource"
+   }
+  },
+  "TasksApiTasksLambdaDataSourceServiceRoleDefaultPolicy967121D0": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "lambda:InvokeFunction",
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "TasksHandler3C67BD4C",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "TasksHandler3C67BD4C",
+             "Arn"
+            ]
+           },
+           ":*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "TasksApiTasksLambdaDataSourceServiceRoleDefaultPolicy967121D0",
+    "Roles": [
+     {
+      "Ref": "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/TasksLambdaDataSource/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "TasksApiTasksLambdaDataSourceD035165D": {
+   "Type": "AWS::AppSync::DataSource",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "LambdaConfig": {
+     "LambdaFunctionArn": {
+      "Fn::GetAtt": [
+       "TasksHandler3C67BD4C",
+       "Arn"
+      ]
+     }
+    },
+    "Name": "TasksLambdaDataSource",
+    "ServiceRoleArn": {
+     "Fn::GetAtt": [
+      "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F",
+      "Arn"
+     ]
+    },
+    "Type": "AWS_LAMBDA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/TasksLambdaDataSource/Resource"
+   }
+  },
+  "TasksApiResolvercreateTaskAD24B6BD": {
+   "Type": "AWS::AppSync::Resolver",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "DataSourceName": "TasksLambdaDataSource",
+    "FieldName": "createTask",
+    "Kind": "UNIT",
+    "TypeName": "Mutation"
+   },
+   "DependsOn": [
+    "TasksApiSchemaCBF534F3",
+    "TasksApiTasksLambdaDataSourceD035165D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Resolver-createTask/Resource"
+   }
+  },
+  "TasksApiResolvergetTask4148DDD4": {
+   "Type": "AWS::AppSync::Resolver",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "DataSourceName": "TasksLambdaDataSource",
+    "FieldName": "getTask",
+    "Kind": "UNIT",
+    "TypeName": "Query"
+   },
+   "DependsOn": [
+    "TasksApiSchemaCBF534F3",
+    "TasksApiTasksLambdaDataSourceD035165D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Resolver-getTask/Resource"
+   }
+  },
+  "TasksApiResolverlistTasksF73B22DD": {
+   "Type": "AWS::AppSync::Resolver",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "DataSourceName": "TasksLambdaDataSource",
+    "FieldName": "listTasks",
+    "Kind": "UNIT",
+    "TypeName": "Query"
+   },
+   "DependsOn": [
+    "TasksApiSchemaCBF534F3",
+    "TasksApiTasksLambdaDataSourceD035165D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Resolver-listTasks/Resource"
+   }
+  },
+  "TasksApiResolverupdateTask302F80D7": {
+   "Type": "AWS::AppSync::Resolver",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "DataSourceName": "TasksLambdaDataSource",
+    "FieldName": "updateTask",
+    "Kind": "UNIT",
+    "TypeName": "Mutation"
+   },
+   "DependsOn": [
+    "TasksApiSchemaCBF534F3",
+    "TasksApiTasksLambdaDataSourceD035165D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Resolver-updateTask/Resource"
+   }
+  },
+  "TasksApiResolverdeleteTask702BCBC8": {
+   "Type": "AWS::AppSync::Resolver",
+   "Properties": {
+    "ApiId": {
+     "Fn::GetAtt": [
+      "TasksApi2C54C787",
+      "ApiId"
+     ]
+    },
+    "DataSourceName": "TasksLambdaDataSource",
+    "FieldName": "deleteTask",
+    "Kind": "UNIT",
+    "TypeName": "Mutation"
+   },
+   "DependsOn": [
+    "TasksApiSchemaCBF534F3",
+    "TasksApiTasksLambdaDataSourceD035165D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/TasksApi/Resolver-deleteTask/Resource"
+   }
+  },
+  "ProductionUiBucket95252599": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketEncryption": {
+     "ServerSideEncryptionConfiguration": [
+      {
+       "ServerSideEncryptionByDefault": {
+        "SSEAlgorithm": "AES256"
+       }
+      }
+     ]
+    },
+    "PublicAccessBlockConfiguration": {
+     "BlockPublicAcls": true,
+     "BlockPublicPolicy": true,
+     "IgnorePublicAcls": true,
+     "RestrictPublicBuckets": true
+    },
+    "Tags": [
+     {
+      "Key": "aws-cdk:auto-delete-objects",
+      "Value": "true"
+     }
+    ],
+    "VersioningConfiguration": {
+     "Status": "Enabled"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionUiBucket/Resource"
+   }
+  },
+  "ProductionUiBucketPolicy2BA1C7E2": {
+   "Type": "AWS::S3::BucketPolicy",
+   "Properties": {
+    "Bucket": {
+     "Ref": "ProductionUiBucket95252599"
+    },
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "Bool": {
+         "aws:SecureTransport": "false"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": {
+        "AWS": "*"
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "ProductionUiBucket95252599",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "ProductionUiBucket95252599",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "s3:DeleteObject*",
+        "s3:GetBucket*",
+        "s3:List*",
+        "s3:PutBucketPolicy"
+       ],
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::GetAtt": [
+          "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "Arn"
+         ]
+        }
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "ProductionUiBucket95252599",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "ProductionUiBucket95252599",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": "s3:GetObject",
+       "Condition": {
+        "StringEquals": {
+         "AWS:SourceArn": {
+          "Fn::Join": [
+           "",
+           [
+            "arn:",
+            {
+             "Ref": "AWS::Partition"
+            },
+            ":cloudfront::",
+            {
+             "Ref": "AWS::AccountId"
+            },
+            ":distribution/",
+            {
+             "Ref": "ProductionUiDistribution51479959"
+            }
+           ]
+          ]
+         }
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "cloudfront.amazonaws.com"
+       },
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "ProductionUiBucket95252599",
+            "Arn"
+           ]
+          },
+          "/*"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionUiBucket/Policy/Resource"
+   }
+  },
+  "ProductionUiBucketAutoDeleteObjectsCustomResourceE41AA2D5": {
+   "Type": "Custom::S3AutoDeleteObjects",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+      "Arn"
+     ]
+    },
+    "BucketName": {
+     "Ref": "ProductionUiBucket95252599"
+    }
+   },
+   "DependsOn": [
+    "ProductionUiBucketPolicy2BA1C7E2"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionUiBucket/AutoDeleteObjectsCustomResource/Default"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Role"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-970478134604-us-west-2",
+     "S3Key": "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d.zip"
+    },
+    "Timeout": 900,
+    "MemorySize": 128,
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Description": {
+     "Fn::Join": [
+      "",
+      [
+       "Lambda function for auto-deleting objects in ",
+       {
+        "Ref": "ProductionUiBucket95252599"
+       },
+       " S3 bucket."
+      ]
+     ]
+    }
+   },
+   "DependsOn": [
+    "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler",
+    "aws:asset:path": "asset.6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d",
+    "aws:asset:property": "Code"
+   }
+  },
+  "ProductionUiDistributionOrigin1S3OriginAccessControlECE8F8FE": {
+   "Type": "AWS::CloudFront::OriginAccessControl",
+   "Properties": {
+    "OriginAccessControlConfig": {
+     "Name": "ProductionStackProductionUiDOrigin1S3OriginAccessControlBEE9F210",
+     "OriginAccessControlOriginType": "s3",
+     "SigningBehavior": "always",
+     "SigningProtocol": "sigv4"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionUiDistribution/Origin1/S3OriginAccessControl/Resource"
+   }
+  },
+  "ProductionUiDistribution51479959": {
+   "Type": "AWS::CloudFront::Distribution",
+   "Properties": {
+    "DistributionConfig": {
+     "Comment": "RemitOS production frontend distribution",
+     "CustomErrorResponses": [
+      {
+       "ErrorCachingMinTTL": 0,
+       "ErrorCode": 403,
+       "ResponseCode": 200,
+       "ResponsePagePath": "/index.html"
+      },
+      {
+       "ErrorCachingMinTTL": 0,
+       "ErrorCode": 404,
+       "ResponseCode": 200,
+       "ResponsePagePath": "/index.html"
+      }
+     ],
+     "DefaultCacheBehavior": {
+      "AllowedMethods": [
+       "GET",
+       "HEAD",
+       "OPTIONS"
+      ],
+      "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+      "Compress": true,
+      "TargetOriginId": "ProductionStackProductionUiDistributionOrigin10F75D8AB",
+      "ViewerProtocolPolicy": "redirect-to-https"
+     },
+     "DefaultRootObject": "index.html",
+     "Enabled": true,
+     "HttpVersion": "http2",
+     "IPV6Enabled": true,
+     "Origins": [
+      {
+       "DomainName": {
+        "Fn::GetAtt": [
+         "ProductionUiBucket95252599",
+         "RegionalDomainName"
+        ]
+       },
+       "Id": "ProductionStackProductionUiDistributionOrigin10F75D8AB",
+       "OriginAccessControlId": {
+        "Fn::GetAtt": [
+         "ProductionUiDistributionOrigin1S3OriginAccessControlECE8F8FE",
+         "Id"
+        ]
+       },
+       "S3OriginConfig": {
+        "OriginAccessIdentity": ""
+       }
+      }
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionUiDistribution/Resource"
+   }
+  },
+  "ProductionDeploymentRoleDE6C2A36": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "codebuild.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "Dedicated CodeBuild service role for deploying staging-passed RemitOS releases to production",
+    "RoleName": "codebuild-remitos-production-deploy-role"
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionDeploymentRole/Resource"
+   }
+  },
+  "ProductionDeploymentRoleDefaultPolicy9EE1B17E": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "ssm:GetParameter",
+       "Effect": "Allow",
+       "Resource": [
+        "arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/branches/Release-*/last-passed",
+        "arn:aws:ssm:us-east-2:970478134604:parameter/remitos/staging/releases/last-passed"
+       ]
+      },
+      {
+       "Action": "s3:GetBucketLocation",
+       "Effect": "Allow",
+       "Resource": "arn:aws:s3:::stagingstack-releaseartifactsbucket61954855-wvyd3wl61v7z"
+      },
+      {
+       "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion"
+       ],
+       "Effect": "Allow",
+       "Resource": "arn:aws:s3:::stagingstack-releaseartifactsbucket61954855-wvyd3wl61v7z/*"
+      },
+      {
+       "Action": "s3:ListBucket",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "ProductionUiBucket95252599",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "s3:DeleteObject",
+        "s3:PutObject"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "ProductionUiBucket95252599",
+            "Arn"
+           ]
+          },
+          "/*"
+         ]
+        ]
+       }
+      },
+      {
+       "Action": [
+        "cloudfront:CreateInvalidation",
+        "cloudfront:GetInvalidation"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:cloudfront::970478134604:distribution/",
+          {
+           "Ref": "ProductionUiDistribution51479959"
+          }
+         ]
+        ]
+       }
+      },
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Resource": [
+        "arn:aws:iam::970478134604:role/cdk-hnb659fds-deploy-role-970478134604-us-west-2",
+        "arn:aws:iam::970478134604:role/cdk-hnb659fds-file-publishing-role-970478134604-us-west-2"
+       ]
+      },
+      {
+       "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "ProductionDeploymentLogGroup3DD9F39E",
+            "Arn"
+           ]
+          },
+          ":*"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ProductionDeploymentRoleDefaultPolicy9EE1B17E",
+    "Roles": [
+     {
+      "Ref": "ProductionDeploymentRoleDE6C2A36"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionDeploymentRole/DefaultPolicy/Resource"
+   }
+  },
+  "ProductionDeploymentLogGroup3DD9F39E": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": "/aws/codebuild/remitos-production",
+    "RetentionInDays": 14
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionDeploymentLogGroup/Resource"
+   }
+  },
+  "ProductionDeploymentProject": {
+   "Type": "AWS::CodeBuild::Project",
+   "Properties": {
+    "Artifacts": {
+     "Type": "NO_ARTIFACTS"
+    },
+    "ConcurrentBuildLimit": 1,
+    "Description": "Deploys a verified staging-passed RemitOS release selected by its SSM parameter",
+    "Environment": {
+     "ComputeType": "BUILD_GENERAL1_SMALL",
+     "EnvironmentVariables": [
+      {
+       "Name": "RELEASE_PARAMETER_NAME",
+       "Type": "PLAINTEXT",
+       "Value": "/remitos/staging/releases/last-passed"
+      },
+      {
+       "Name": "STAGING_ARTIFACT_BUCKET",
+       "Type": "PLAINTEXT",
+       "Value": "stagingstack-releaseartifactsbucket61954855-wvyd3wl61v7z"
+      },
+      {
+       "Name": "PRODUCTION_UI_BUCKET",
+       "Type": "PLAINTEXT",
+       "Value": {
+        "Ref": "ProductionUiBucket95252599"
+       }
+      },
+      {
+       "Name": "PRODUCTION_UI_DISTRIBUTION_ID",
+       "Type": "PLAINTEXT",
+       "Value": {
+        "Ref": "ProductionUiDistribution51479959"
+       }
+      },
+      {
+       "Name": "PRODUCTION_UI_DISTRIBUTION_DOMAIN",
+       "Type": "PLAINTEXT",
+       "Value": {
+        "Fn::GetAtt": [
+         "ProductionUiDistribution51479959",
+         "DomainName"
+        ]
+       }
+      }
+     ],
+     "Image": "aws/codebuild/amazonlinux-x86_64-standard:6.0",
+     "ImagePullCredentialsType": "CODEBUILD",
+     "PrivilegedMode": false,
+     "Type": "LINUX_CONTAINER"
+    },
+    "LogsConfig": {
+     "CloudWatchLogs": {
+      "GroupName": {
+       "Ref": "ProductionDeploymentLogGroup3DD9F39E"
+      },
+      "Status": "ENABLED"
+     },
+     "S3Logs": {
+      "Status": "DISABLED"
+     }
+    },
+    "Name": "remitos-production",
+    "ServiceRole": {
+     "Fn::GetAtt": [
+      "ProductionDeploymentRoleDE6C2A36",
+      "Arn"
+     ]
+    },
+    "Source": {
+     "BuildSpec": "version: 0.2\nphases:\n  install:\n    commands:\n      - npm install --global aws-cdk@2.1149.0\n  build:\n    commands:\n      - test -n \"$RELEASE_PARAMETER_NAME\"\n      - aws ssm get-parameter --region us-east-2 --name \"$RELEASE_PARAMETER_NAME\" --query Parameter.Value --output text > /tmp/remitos-release.json\n      - |\n        python3 - <<'PY'\n        import json\n        import os\n        import re\n        import sys\n        \n        with open(\"/tmp/remitos-release.json\", encoding=\"utf-8\") as f:\n            d = json.load(f)\n        \n        required = [\"status\", \"bucket\", \"key\", \"versionId\", \"sha256\", \"gitCommit\", \"branch\", \"frontendBucket\", \"frontendKey\", \"frontendVersionId\", \"frontendSha256\", \"frontendGitCommit\"]\n        missing = [k for k in required if not d.get(k)]\n        if missing:\n            sys.exit(\"Missing release fields: \" + str(missing))\n        \n        if d[\"status\"] != \"PASS\":\n            sys.exit(\"Staging release is not PASS\")\n        \n        if d[\"bucket\"] != os.environ[\"STAGING_ARTIFACT_BUCKET\"] or d[\"frontendBucket\"] != os.environ[\"STAGING_ARTIFACT_BUCKET\"]:\n            sys.exit(\"Unexpected artifact bucket\")\n        \n        branch = d[\"branch\"]\n        release_parameter = os.environ.get(\"RELEASE_PARAMETER_NAME\", \"\")\n        main_parameter = \"/remitos/staging/releases/last-passed\"\n        branch_parameter_prefix = \"/remitos/staging/releases/branches/\"\n        \n        if branch == \"Release\":\n            expected_parameter = main_parameter\n        elif re.fullmatch(r\"Release/v[0-9]+\\.[0-9]+\", branch):\n            branch_slug = branch.replace(\"/\", \"-\")\n            expected_parameter = branch_parameter_prefix + branch_slug + \"/last-passed\"\n        else:\n            sys.exit(\"Unsupported release branch: \" + branch)\n        \n        if release_parameter != expected_parameter:\n            sys.exit(\"Selected SSM parameter does not match the release branch\")\n        \n        print(\"Selected release branch and SSM parameter match\")\n        \n        for field in [\"sha256\", \"frontendSha256\"]:\n            if not isinstance(d[field], str) or not re.fullmatch(r\"[0-9a-f]{64}\", d[field]):\n                sys.exit(\"Invalid SHA-256: \" + field)\n        \n        for field in [\"gitCommit\", \"frontendGitCommit\"]:\n            if not isinstance(d[field], str) or not re.fullmatch(r\"[0-9a-f]{40}\", d[field]):\n                sys.exit(\"Invalid commit SHA: \" + field)\n        \n        for field in [\"key\", \"frontendKey\"]:\n            if not isinstance(d[field], str) or not d[field].startswith(\"releases/\") or not re.fullmatch(r\"[A-Za-z0-9/_+=.-]+\", d[field]):\n                sys.exit(\"Invalid artifact key: \" + field)\n        \n        for field in [\"versionId\", \"frontendVersionId\"]:\n            if not isinstance(d[field], str) or not d[field].strip():\n                sys.exit(\"Invalid or missing S3 version ID: \" + field)\n        \n        print(\"Staging backend and frontend release record validation passed\")\n        PY\n      - export ARTIFACT_KEY=$(python3 -c \"import json; print(json.load(open('/tmp/remitos-release.json'))['key'])\")\n      - export ARTIFACT_VERSION_ID=$(python3 -c \"import json; print(json.load(open('/tmp/remitos-release.json'))['versionId'])\")\n      - export ARTIFACT_SHA256=$(python3 -c \"import json; print(json.load(open('/tmp/remitos-release.json'))['sha256'])\")\n      - export FRONTEND_KEY=$(python3 -c \"import json; print(json.load(open('/tmp/remitos-release.json'))['frontendKey'])\")\n      - export FRONTEND_VERSION_ID=$(python3 -c \"import json; print(json.load(open('/tmp/remitos-release.json'))['frontendVersionId'])\")\n      - export FRONTEND_SHA256=$(python3 -c \"import json; print(json.load(open('/tmp/remitos-release.json'))['frontendSha256'])\")\n      - mkdir -p /tmp/remitos-production-assembly /tmp/remitos-production-frontend\n      - aws s3api get-object --region us-east-2 --bucket \"$STAGING_ARTIFACT_BUCKET\" --key \"$ARTIFACT_KEY\" --version-id \"$ARTIFACT_VERSION_ID\" /tmp/remitos-cdk-assembly.zip\n      - aws s3api get-object --region us-east-2 --bucket \"$STAGING_ARTIFACT_BUCKET\" --key \"$FRONTEND_KEY\" --version-id \"$FRONTEND_VERSION_ID\" /tmp/remitos-frontend-dist.zip\n      - echo \"$ARTIFACT_SHA256  /tmp/remitos-cdk-assembly.zip\" > /tmp/remitos-assembly.sha256\n      - sha256sum --check /tmp/remitos-assembly.sha256\n      - echo \"$FRONTEND_SHA256  /tmp/remitos-frontend-dist.zip\" > /tmp/remitos-frontend.sha256\n      - sha256sum --check /tmp/remitos-frontend.sha256\n      - unzip -q /tmp/remitos-cdk-assembly.zip -d /tmp/remitos-production-assembly\n      - unzip -q /tmp/remitos-frontend-dist.zip -d /tmp/remitos-production-frontend\n      - test -f /tmp/remitos-production-assembly/manifest.json\n      - test -f /tmp/remitos-production-assembly/ProductionStack.template.json\n      - test -f /tmp/remitos-production-frontend/index.html\n      - cdk deploy ProductionStack --app /tmp/remitos-production-assembly --require-approval never\n      - aws s3 sync /tmp/remitos-production-frontend/ \"s3://$PRODUCTION_UI_BUCKET/\" --region us-west-2 --delete\n      - INVALIDATION_ID=$(aws cloudfront create-invalidation --distribution-id \"$PRODUCTION_UI_DISTRIBUTION_ID\" --paths \"/*\" --query \"Invalidation.Id\" --output text)\n      - aws cloudfront wait invalidation-completed --distribution-id \"$PRODUCTION_UI_DISTRIBUTION_ID\" --id \"$INVALIDATION_ID\"\n      - |\n        ATTEMPTS=0\n        until curl --fail --silent --show-error \"https://${PRODUCTION_UI_DISTRIBUTION_DOMAIN}/\" -o /tmp/remitos-production-index.html; do\n          ATTEMPTS=$((ATTEMPTS + 1))\n          if [ \"$ATTEMPTS\" -ge 30 ]; then\n            echo \"Production frontend HTTPS smoke test failed after 30 attempts\"\n            exit 1\n          fi\n          echo \"Production frontend is not ready; retrying ($ATTEMPTS/30)\"\n          sleep 10\n        done\n        if ! grep -qi \"<!doctype html>\" /tmp/remitos-production-index.html; then\n          echo \"Production frontend response does not contain the expected HTML document\"\n          exit 1\n        fi\n        echo \"Production frontend HTTPS smoke test passed\"",
+     "Type": "NO_SOURCE"
+    },
+    "Tags": [
+     {
+      "Key": "Application",
+      "Value": "RemitOS"
+     },
+     {
+      "Key": "Environment",
+      "Value": "Production"
+     },
+     {
+      "Key": "ManagedBy",
+      "Value": "CDK"
+     }
+    ],
+    "TimeoutInMinutes": 60
+   },
+   "DependsOn": [
+    "ProductionDeploymentLogGroup3DD9F39E",
+    "ProductionDeploymentRoleDefaultPolicy9EE1B17E",
+    "ProductionDeploymentRoleDE6C2A36"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/ProductionDeploymentProject"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/+1W3W/bNhD/W8rHgNE6p8AGvym2lxX5qGp7D4URGBR5tplQPI2knKqC/veBpKTYzVqkWzP0YU8S78j7+pF3v1Ey+uXX5PUr9mBPubg/VTJPmoVj/J6yB7tuRK1ZgSJPmiXLFawaUjLjpJOoL6Em44ZoVgAZkxNCiatL/7sgLSW5VErq7TUKL8rSD+tsNl/PZ+//mC2WhBIDBe6ZylBJXpMxEWCdwZq0t3Sy0cFZSxVubdJc4fbCYFWuGmLAgfbOyfjnN18xQhuiulM3j/E993QIoffaUsWKXLC1RgF3NrkJn98qzb0lH1OlnRx8gHam7v5Lg3fA3RzRdZId00KB6VZ9iMPRvTSoC9D99rzSwlfR17mQWm5qMnamAkosVobDNSujoKWEx0qf+OR9/j9EWO0tlaxImjmGu8OsrQoQ5+HilEZqLkumUs6xGozHPf5AyiNWISdSMM22IAJaEiwZr5ojWZ2abu+tT58JscSsd9FjvGo6rXOM795qJTUMOnJCnqH8ut1/nOBLxmxQwcEz+DcoCLDcyPJA1If9ebQvWv9vc/b/kW85ErqfR55GsS/9gMoSveYJWE/FQiwcc+C7hj1y+1T83ey/dKA/jDhAFNFpqT1bM2vB2ST1H2rPkua84vfgzpmFkCiN61VD9mCsRA2i79iguan797w4W1+nN+nFbOq7vEJ+n1W5kjzlHKwd5sEGDYfF4qq38aVBSgmrHE5BgYN3uZ85tpsLIYEhqEJ+lN79IQnx7MOeJUFlk7g1fWKt7VPrrmpD8rDsBsGjl0H/XF/xwEHlPRqRCSSTje7nP2VlaWvNk+bCsHL3p0pLuToiRQI2UsuhYYaa7NDIT8zLJqg3MgxSARtWKZ/jo9bLj7YvI8NKs7fry9kHPzXIR8PqmfZ8SfRcIF4avoOCTaEELUB/3kP/e20AIxTp/VVayoNVPOEFaSkvoaZXocxT5tgi8AmvOljNwaLagwl9qvtvKVdYiY1B7ZJmKq0zMq86htaV1hOeeHEeofHyc9ixvUTjq41GbmWP1F7CA5jMoEOOj9fbgJAGuDt1eLpzrrQeVKXwAcQ1uB2K/qVwxnfDBIvzE4xBMwdborYdifEm/D2r7EBTo/r3LykytoWMuV1Pu50aZvH3M3brKWUxsL72li7O3oXqxG4wQe0MqthfJhv9N7qA2wEULfUkNa+kEv4NZZGHtgFQj2y0FbrYwrGt1NtguHJl5eiksg6L463dBYh35EifGdxLAca3wJZ66p7c2Z/2o1EyepO8fnVnpTztGHIyj9+/AHp30r8LDQAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "ProductionStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "GraphQLApiUrl": {
+   "Value": {
+    "Fn::GetAtt": [
+     "TasksApi2C54C787",
+     "GraphQLUrl"
+    ]
+   }
+  },
+  "GraphQLApiKey": {
+   "Value": {
+    "Fn::GetAtt": [
+     "TasksApiDefaultApiKeyF81D4022",
+     "ApiKey"
+    ]
+   }
+  },
+  "TasksTableName": {
+   "Value": {
+    "Ref": "TasksTable88911DC5"
+   }
+  },
+  "ProductionUiBucketName": {
+   "Description": "Private S3 bucket hosting the production frontend",
+   "Value": {
+    "Ref": "ProductionUiBucket95252599"
+   }
+  },
+  "ProductionUiDistributionId": {
+   "Description": "CloudFront distribution ID for production frontend",
+   "Value": {
+    "Ref": "ProductionUiDistribution51479959"
+   }
+  },
+  "ProductionUiDistributionDomainName": {
+   "Description": "CloudFront URL for the production frontend",
+   "Value": {
+    "Fn::GetAtt": [
+     "ProductionUiDistribution51479959",
+     "DomainName"
+    ]
+   }
+  },
+  "ProductionDeploymentProjectName": {
+   "Description": "CodeBuild project used for production deployments",
+   "Value": "remitos-production"
+  },
+  "ProductionDeploymentProjectArn": {
+   "Description": "CodeBuild project ARN",
+   "Value": {
+    "Fn::GetAtt": [
+     "ProductionDeploymentProject",
+     "Arn"
+    ]
+   }
+  },
+  "ProductionDeploymentRoleArn": {
+   "Description": "Dedicated IAM role for production deployment CodeBuild",
+   "Value": {
+    "Fn::GetAtt": [
+     "ProductionDeploymentRoleDE6C2A36",
+     "Arn"
+    ]
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

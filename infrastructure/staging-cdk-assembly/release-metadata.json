@@ -1,0 +1,11 @@
+{
+  "gitCommit": "bf2330d9cc9384db7a62751ba6d054e0f90008a3",
+  "branch": "Release",
+  "workflowRunId": "49458228086",
+  "workflowRunAttempt": "1",
+  "createdAt": "2026-12-15T03:56:21.188580+00:00",
+  "includedStacks": [
+    "StagingStack",
+    "ProductionStack"
+  ]
+}

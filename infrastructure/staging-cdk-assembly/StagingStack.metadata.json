@@ -1,0 +1,1394 @@
+{
+  "/StagingStack": [
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    },
+    {
+      "type": "aws:cdk:templateFile",
+      "data": "StagingStack.template.json"
+    }
+  ],
+  "/StagingStack/TasksTable": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "partitionKey": {
+          "name": "*",
+          "type": "S"
+        },
+        "billingMode": "PAY_PER_REQUEST",
+        "removalPolicy": "destroy"
+      }
+    }
+  ],
+  "/StagingStack/TasksHandlerLogGroup": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "retention": 14,
+        "removalPolicy": "destroy"
+      }
+    }
+  ],
+  "/StagingStack/TasksHandler": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "runtime": "*",
+        "entry": "*",
+        "projectRoot": "*",
+        "handler": "*",
+        "logGroup": "*",
+        "environment": "*",
+        "bundling": {
+          "minify": true,
+          "sourceMap": true
+        },
+        "code": "*"
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {}
+    },
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "runtime": "*",
+        "entry": "*",
+        "projectRoot": "*",
+        "handler": "*",
+        "logGroup": "*",
+        "environment": "*",
+        "bundling": {
+          "minify": true,
+          "sourceMap": true
+        }
+      }
+    }
+  ],
+  "/StagingStack/TasksApi": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "name": "*",
+        "definition": "*",
+        "authorizationConfig": {
+          "defaultAuthorization": {
+            "authorizationType": "API_KEY"
+          }
+        },
+        "xrayEnabled": true
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addSchemaDependency": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addSchemaDependency": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addSchemaDependency": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addSchemaDependency": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addSchemaDependency": [
+          "*"
+        ]
+      }
+    }
+  ],
+  "/StagingStack/GraphQLApiUrl": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "GraphQLApiUrl"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:111:5)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/GraphQLApiKey": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "GraphQLApiKey"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:115:5)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksTableName": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksTableName"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:119:5)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucket": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "versioned": true,
+        "encryption": "S3_MANAGED",
+        "blockPublicAccess": "*",
+        "enforceSSL": true,
+        "removalPolicy": "destroy",
+        "autoDeleteObjects": true
+      }
+    }
+  ],
+  "/StagingStack/Custom::S3AutoDeleteObjectsCustomResourceProvider": [
+    {
+      "type": "aws:cdk:is-custom-resource-handler-customResourceProvider",
+      "data": true
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucketName": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ReleaseArtifactsBucketName"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:139:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucketArn": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ReleaseArtifactsBucketArn"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:144:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingUiBucket": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "versioned": true,
+        "encryption": "S3_MANAGED",
+        "blockPublicAccess": "*",
+        "enforceSSL": true,
+        "removalPolicy": "destroy",
+        "autoDeleteObjects": true
+      }
+    }
+  ],
+  "/StagingStack/StagingUiDistribution": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "defaultRootObject": "*",
+        "defaultBehavior": {
+          "origin": "*",
+          "viewerProtocolPolicy": "redirect-to-https",
+          "allowedMethods": "*",
+          "cachePolicy": "*"
+        },
+        "errorResponses": [
+          {
+            "httpStatus": "*",
+            "responseHttpStatus": "*",
+            "responsePagePath": "*",
+            "ttl": "*"
+          },
+          {
+            "httpStatus": "*",
+            "responseHttpStatus": "*",
+            "responsePagePath": "*",
+            "ttl": "*"
+          }
+        ],
+        "comment": "*"
+      }
+    }
+  ],
+  "/StagingStack/StagingUiBucketName": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiBucketName"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:196:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingUiDistributionId": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiDistributionId"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:201:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingUiDistributionDomainName": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiDistributionDomainName"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:206:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingLastPassedArtifact": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "parameterName": "*",
+        "description": "*",
+        "stringValue": "*",
+        "tier": "Standard"
+      }
+    }
+  ],
+  "/StagingStack/StagingApprovalParameterName": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingApprovalParameterName"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:227:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingApprovalParameterArn": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingApprovalParameterArn"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:233:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingRunnerRole": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "roleName": "*",
+        "assumedBy": {
+          "principalAccount": "*",
+          "assumeRoleAction": "*"
+        },
+        "description": "*"
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachInlinePolicy": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachInlinePolicy": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    }
+  ],
+  "/StagingStack/StagingRunnerLogGroup": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "logGroupName": "*",
+        "retention": 14,
+        "removalPolicy": "destroy"
+      }
+    }
+  ],
+  "/StagingStack/StagingGitHubActionsRunner": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingGitHubActionsRunner"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:357:29)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingRunnerProjectName": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingRunnerProjectName"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:414:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingRunnerProjectArn": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingRunnerProjectArn"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:419:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingRunnerRoleArn": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingRunnerRoleArn"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:424:7)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/BootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "BootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/CheckBootstrapVersion": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CheckBootstrapVersion"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/TasksTable/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksTable88911DC5"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Table2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:32:23)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksTable/ScalingRole": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    }
+  ],
+  "/StagingStack/TasksHandlerLogGroup/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksHandlerLogGroup91C6A07F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new LogGroup2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:42:26)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksHandler/ServiceRole": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "assumedBy": {
+          "principalAccount": "*",
+          "assumeRoleAction": "*"
+        },
+        "managedPolicies": [
+          {
+            "managedPolicyArn": "*"
+          }
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachInlinePolicy": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachInlinePolicy": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    }
+  ],
+  "/StagingStack/TasksHandler/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksHandler3C67BD4C"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new NodejsFunction in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:48:25)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApi2C54C787"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new GraphqlApi2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:70:17)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Schema": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiSchemaCBF534F3"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new GraphqlApi2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:70:17)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/DefaultApiKey": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiDefaultApiKeyF81D4022"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new GraphqlApi2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:70:17)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucket/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ReleaseArtifactsBucket61954855"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Bucket2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:130:30)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    },
+    {
+      "type": "aws:cdk:analytics:mixin",
+      "data": {
+        "mixin": "aws-cdk-lib.aws_s3.mixins.BucketAutoDeleteObjects"
+      }
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucket/Policy": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "bucket": "*"
+      }
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucket/AutoDeleteObjectsCustomResource": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    }
+  ],
+  "/StagingStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Role": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/StagingUiBucket/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiBucket5AE2F6BC"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Bucket2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:154:31)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    },
+    {
+      "type": "aws:cdk:analytics:mixin",
+      "data": {
+        "mixin": "aws-cdk-lib.aws_s3.mixins.BucketAutoDeleteObjects"
+      }
+    }
+  ],
+  "/StagingStack/StagingUiBucket/Policy": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "bucket": "*"
+      }
+    }
+  ],
+  "/StagingStack/StagingUiBucket/AutoDeleteObjectsCustomResource": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    }
+  ],
+  "/StagingStack/StagingUiDistribution/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiDistributionF05C6CDD"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Distribution2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:164:37)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingLastPassedArtifact/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingLastPassedArtifactB8199635"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new StringParameter2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:212:40)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingRunnerRole/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingRunnerRole4FC4CAAC"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Role2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:240:26)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/StagingRunnerRole/DefaultPolicy": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachToRole": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachToRole": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    }
+  ],
+  "/StagingStack/StagingRunnerLogGroup/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingRunnerLogGroupC777F649"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new LogGroup2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:337:30)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/CDKMetadata/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "CDKMetadata"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib, node internals...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/TasksHandler/ServiceRole/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksHandlerServiceRoleD6BB8165"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new NodejsFunction in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:48:25)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksHandler/ServiceRole/DefaultPolicy": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachToRole": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachToRole": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    }
+  ],
+  "/StagingStack/TasksHandler/Code/AssetBucket": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    }
+  ],
+  "/StagingStack/TasksApi/TasksLambdaDataSource/ServiceRole": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": {
+        "assumedBy": {
+          "principalAccount": "*",
+          "assumeRoleAction": "*"
+        }
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addToPrincipalPolicy": [
+          {}
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachInlinePolicy": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachInlinePolicy": [
+          "*"
+        ]
+      }
+    }
+  ],
+  "/StagingStack/TasksApi/TasksLambdaDataSource/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiTasksLambdaDataSourceD035165D"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addLambdaDataSource in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:87:34)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Resolver-createTask/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiResolvercreateTaskAD24B6BD"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.createResolver in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:101:24)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Resolver-getTask/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiResolvergetTask4148DDD4"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.createResolver in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:101:24)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Resolver-listTasks/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiResolverlistTasksF73B22DD"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.createResolver in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:101:24)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Resolver-updateTask/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiResolverupdateTask302F80D7"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.createResolver in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:101:24)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/Resolver-deleteTask/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiResolverdeleteTask702BCBC8"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.createResolver in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:101:24)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)",
+        "...node internals, tsx..."
+      ]
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucket/Policy/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ReleaseArtifactsBucketPolicy35590BAF"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Bucket2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:130:30)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)"
+      ]
+    },
+    {
+      "type": "aws:cdk:analytics:mixin",
+      "data": {
+        "mixin": "aws-cdk-lib.aws_s3.mixins.BucketPolicyStatements"
+      }
+    }
+  ],
+  "/StagingStack/ReleaseArtifactsBucket/AutoDeleteObjectsCustomResource/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "ReleaseArtifactsBucketAutoDeleteObjectsCustomResourceBBFAAF8B"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/StagingUiBucket/Policy/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiBucketPolicyA99D3D3F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Bucket2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:154:31)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)"
+      ]
+    },
+    {
+      "type": "aws:cdk:analytics:mixin",
+      "data": {
+        "mixin": "aws-cdk-lib.aws_s3.mixins.BucketPolicyStatements"
+      }
+    }
+  ],
+  "/StagingStack/StagingUiBucket/AutoDeleteObjectsCustomResource/Default": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiBucketAutoDeleteObjectsCustomResourceECC56904"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/StagingUiDistribution/Origin1/S3OriginAccessControl": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    }
+  ],
+  "/StagingStack/StagingRunnerRole/DefaultPolicy/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingRunnerRoleDefaultPolicy4217A90F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/TasksHandler/ServiceRole/DefaultPolicy/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksHandlerServiceRoleDefaultPolicy5D82404B"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/TasksLambdaDataSource/ServiceRole/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiTasksLambdaDataSourceServiceRoleAC58D00F"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...PropertyInjectable.addLambdaDataSource in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:87:34)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)"
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/TasksLambdaDataSource/ServiceRole/DefaultPolicy": [
+    {
+      "type": "aws:cdk:analytics:construct",
+      "data": "*"
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachToRole": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "attachToRole": [
+          "*"
+        ]
+      }
+    },
+    {
+      "type": "aws:cdk:analytics:method",
+      "data": {
+        "addStatements": [
+          {}
+        ]
+      }
+    }
+  ],
+  "/StagingStack/StagingUiDistribution/Origin1/S3OriginAccessControl/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "StagingUiDistributionOrigin1S3OriginAccessControlCB3223A9"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...new Distribution2 in aws-cdk-lib...",
+        "new InfrastructureStack (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/lib/infrastructure-stack.ts:164:37)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:11:1)",
+        "<anonymous> (/codebuild/output/src1783105073/src/actions-runner/_work/aws-serverless-cicd-demo/aws-serverless-cicd-demo/infrastructure/bin/infrastructure.ts:29:2)"
+      ]
+    }
+  ],
+  "/StagingStack/TasksApi/TasksLambdaDataSource/ServiceRole/DefaultPolicy/Resource": [
+    {
+      "type": "aws:cdk:logicalId",
+      "data": "TasksApiTasksLambdaDataSourceServiceRoleDefaultPolicy967121D0"
+    },
+    {
+      "type": "aws:cdk:creationStack",
+      "data": [
+        "...aws-cdk-lib...",
+        "(no user code in 10 frames, use --stack-trace-limit to capture more)"
+      ]
+    }
+  ]
+}
